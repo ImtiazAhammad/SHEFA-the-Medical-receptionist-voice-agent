@@ -24,6 +24,7 @@ from shefa.clinic import default_clinic_store
 from shefa.clinic import store as clinic_store
 from shefa.clinic.store import CLINIC_TZ
 from shefa.models.base import Language
+from shefa.phone_words import speak_digits
 from shefa.pipeline import guided
 from shefa.pipeline.confirm import declined_text, read_back, reask_text
 from shefa.session.manager import CallSession
@@ -565,7 +566,7 @@ def test_an_emergency_while_a_name_is_awaited_is_not_taken_as_the_name(executor)
 def test_a_number_said_in_words_is_read_back(executor):
     session = book_waiting_for_a_number(executor)
     speak = say(session, "zero one seven one two three four five six seven eight", FakeLLM())
-    assert speak.said == [f"Your number is {guided.read_digits(PHONE, 'en')}. Is that right?"]
+    assert speak.said == [f"Your number is {speak_digits(PHONE, 'en', style='en')}. Is that right?"]
 
 
 def test_an_information_caller_whose_tool_reply_fails_is_not_pushed_to_book(executor):
@@ -725,7 +726,7 @@ def test_a_new_booking_takes_the_spoken_number_as_its_contact(executor):
     speak = say(session, "আমার নাম করিম, " + BOOK_LINE, llm)
     assert speak.said == [guided.ask_phone("bn")]
     speak = say(session, "০১৭১২৩৪৫৬৭৮", FakeLLM())
-    assert speak.said == [f"আপনার নম্বর {guided.read_digits(PHONE, 'bn')}। ঠিক আছে?"]
+    assert speak.said == [f"আপনার নম্বর {speak_digits(PHONE, 'bn')}। ঠিক আছে?"]
     speak = say(session, "জি", FakeLLM())
     assert "করিম" in speak.said[0] and executor.ran == []
     assert default_clinic_store().get_patient(int(session.patient_id))["name"] == "করিম"
@@ -760,16 +761,41 @@ def test_a_no_with_new_digits_takes_the_new_number(executor):
     session = book_waiting_for_a_number(executor)
     say(session, "০১৭১২৩৪৫৬৭৮", FakeLLM())
     speak = say(session, "না, ০১৮১২৩৪৫৬৭৮", FakeLLM())
-    assert speak.said == [f"আপনার নম্বর {guided.read_digits('01812345678', 'bn')}। ঠিক আছে?"]
+    assert speak.said == [f"আপনার নম্বর {speak_digits('01812345678', 'bn')}। ঠিক আছে?"]
 
 
-@pytest.mark.parametrize("bad", ["১২৩৪৫", "আমার নম্বর মনে নেই"])
-def test_two_failed_tries_of_any_length_end_the_number_wait(executor, bad):
+def test_a_number_that_cannot_be_a_mobile_is_asked_for_again_whole(executor):
     session = book_waiting_for_a_number(executor)
-    assert say(session, bad, FakeLLM()).said == [guided.ask_phone("bn", retry=True)]
-    llm = FakeLLM("জি, বলুন।", route=route_json())
-    assert say(session, bad, llm).said == ["জি, বলুন।"]
-    assert "brain_wait" not in session.metadata
+    speak = say(session, "১২৩৪৫৬৭৮৯০১২", FakeLLM())
+    assert speak.said == ["দুঃখিত, নম্বরটা ঠিক মিলছে না। পুরো নম্বরটা আরেকবার বলবেন?"]
+    assert session.metadata["brain_wait"]["for"] == "phone"
+    assert not session.metadata["brain_wait"].get("digits")
+
+
+def test_a_caller_who_cannot_give_a_number_is_answered_by_the_model_and_never_dropped(executor):
+    session = book_waiting_for_a_number(executor)
+    for _ in range(3):
+        llm = FakeLLM("জি, সমস্যা নেই, মনে পড়লে বলবেন।", route=route_json())
+        speak = say(session, "আমার নম্বর মনে নেই", llm)
+        assert speak.said == ["জি, সমস্যা নেই, মনে পড়লে বলবেন।"]
+        assert session.metadata["brain_wait"]["for"] == "phone"
+
+
+def test_a_number_in_two_halves_is_joined_and_read_back_in_the_callers_style(executor):
+    session = book_waiting_for_a_number(executor)
+    speak = say(session, "জিরো ওয়ান সেভেন ওয়ান টু", FakeLLM())
+    assert speak.said == ["জি, জিরো ওয়ান সেভেন ওয়ান টু পেয়েছি। বাকিটা বলুন।"]
+    speak = say(session, "থ্রি ফোর ফাইভ সিক্স সেভেন এইট", FakeLLM())
+    assert speak.said == [
+        f"আপনার নম্বর {speak_digits(PHONE, 'bn', style='en')}। ঠিক আছে?"
+    ]
+
+
+def test_a_whole_new_number_replaces_a_half_heard_one(executor):
+    session = book_waiting_for_a_number(executor)
+    say(session, "০১৮১২", FakeLLM())
+    speak = say(session, "০১৭১২৩৪৫৬৭৮", FakeLLM())
+    assert speak.said == [f"আপনার নম্বর {speak_digits(PHONE, 'bn')}। ঠিক আছে?"]
 
 
 # --- the name wait -------------------------------------------------------------------------------
@@ -1079,7 +1105,7 @@ def test_a_question_during_the_number_wait_is_answered_and_the_wait_stays(execut
     assert speak.said == ["ডাক্তার রহমানের ফি ৮০০ টাকা।"]
     assert session.metadata["brain_wait"]["for"] == "phone"
     speak = say(session, "০১৭১২৩৪৫৬৭৮", FakeLLM())
-    assert speak.said == [f"আপনার নম্বর {guided.read_digits(PHONE, 'bn')}। ঠিক আছে?"]
+    assert speak.said == [f"আপনার নম্বর {speak_digits(PHONE, 'bn')}। ঠিক আছে?"]
 
 
 def test_a_contact_only_caller_is_not_identified_in_the_prompt(executor):

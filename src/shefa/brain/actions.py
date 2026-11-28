@@ -29,7 +29,7 @@ from shefa.brain.tools import CONFIRMED, NOT_IDENTIFIED, Resolved, ToolCall, Too
 from shefa.call_log import default_calls_store
 from shefa.clinic import default_clinic_store
 from shefa.models.base import Language
-from shefa.phone_words import is_bd_mobile, parse_spoken_digits
+from shefa.phone_words import digit_style, is_bd_mobile, parse_spoken_digits, speak_digits
 from shefa.pipeline import guided, lookup
 from shefa.pipeline.actions import confirmation_text, error_text, need_text
 from shefa.pipeline.confirm import declined_text, read_back, reask_text, yes_no
@@ -51,7 +51,6 @@ logger = logging.getLogger(__name__)
 WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MAX_TIMES = 6  # free times named to the model: more is a list nobody can follow on the phone
 MIN_NUMBER_DIGITS = 5  # fewer is no try at a phone number ("এক মিনিট" holds a digit word)
-MAX_NUMBER_TRIES = 2  # failed tries, of any length, before the number wait ends
 
 # Session keys: what the engine waits for (a phone number or a name, and the tool to resume),
 # the tools that succeeded this call (beside `state.done`), the once-a-call person offer, and a
@@ -537,18 +536,10 @@ def settles(
             return ""
         # A question asked along the way ("ডাক্তার রহমানের ফি কত?") is answered by the model;
         # the number is still awaited and no try is counted.
-        asks = "?" in said or guided.INFO_QUESTION.search(said)
-        if asks and not _digits(said):
-            session.metadata[WAIT] = wait
-            return ""
-        # Two failed tries, whatever their length, end the wait; the second goes on as a
-        # new request.
-        if not is_bd_mobile(parse_spoken_digits(said)) and wait.get("misses", 0) + 1 >= (
-            MAX_NUMBER_TRIES
-        ):
-            return ""
+        # Anything else that holds no digits ("আমার নম্বর মনে নেই") is the model's to answer
+        # too: the wait is never dropped over a number, so the digits can still come later.
         session.metadata[WAIT] = wait
-        return "phone"
+        return "phone" if _digits(said, started=bool(wait.get("digits"))) else ""
     named = wait.get("for") == "name" and not guided.changes_request(said, today=today)
     if named and _kin_only(said):
         session.metadata[WAIT] = wait
@@ -559,8 +550,33 @@ def settles(
     return ""
 
 
-def _digits(said: str) -> bool:
-    return len(parse_spoken_digits(said)) >= MIN_NUMBER_DIGITS
+def _digits(said: str, *, started: bool = False) -> bool:
+    """A try at the number: five digits, or any once the first part was heard ("...৬৭৮")."""
+    return len(parse_spoken_digits(said)) >= (1 if started else MIN_NUMBER_DIGITS)
+
+
+_NUMBER_REST = {
+    "bn": "জি, {heard} পেয়েছি। বাকিটা বলুন।",
+    "en": "Got it, {heard}. And the rest?",
+}
+_NUMBER_WRONG = {
+    "bn": "দুঃখিত, নম্বরটা ঠিক মিলছে না। পুরো নম্বরটা আরেকবার বলবেন?",
+    "en": "Sorry, that number doesn't add up. Could you say the whole number again?",
+}
+
+
+def _joined_number(heard: str, said: str) -> tuple[str, str]:
+    """('done' | 'part' | 'wrong', the digits): this turn's digits alone when they are a whole
+    mobile number, else added to what was heard before."""
+    new = parse_spoken_digits(said)
+    if is_bd_mobile(new):
+        return "done", new
+    joined = heard + new
+    if is_bd_mobile(joined):
+        return "done", joined
+    if len(joined) < 11 and "01".startswith(joined[:2]):
+        return "part", joined
+    return "wrong", ""
 
 
 async def settle(
@@ -611,15 +627,22 @@ async def settle(
     if kind == "phone":
         # The digits line set no booking slot: "০১৭১২..." is no day or time.
         state.booking = _saved_booking(session)
-        phone = parse_spoken_digits(said)
-        if not is_bd_mobile(phone):
-            session.metadata[WAIT] = {**wait, "misses": wait.get("misses", 0) + 1}
-            return await _say(speak, guided.ask_phone(language, retry=True))
+        style = digit_style(f"{wait.get('said', '')} {said}")
+        found, phone = _joined_number(str(wait.get("digits", "")), said)
+        if found == "wrong":  # start over: what was heard so far cannot be part of it
+            session.metadata[WAIT] = {k: v for k, v in wait.items() if k not in ("digits", "said")}
+            return await _say(speak, _NUMBER_WRONG.get(language) or _NUMBER_WRONG["en"])
+        if found == "part":
+            so_far = f"{wait.get('said', '')} {said}"
+            session.metadata[WAIT] = {**wait, "digits": phone, "said": so_far}
+            heard = " ".join(speak_digits(phone, language, style=style).replace(",", "").split())
+            rest = _NUMBER_REST.get(language) or _NUMBER_REST["en"]
+            return await _say(speak, rest.format(heard=heard))
         state.pending = {
             "tool": "phone", "phone": phone, "then": wait["tool"], "args": wait["args"],
             "asked": False,
         }  # fmt: skip
-        digits = guided.read_digits(phone, language)
+        digits = speak_digits(phone, language, style=style)
         text = (
             f"আপনার নম্বর {digits}। ঠিক আছে?"
             if language == "bn"
