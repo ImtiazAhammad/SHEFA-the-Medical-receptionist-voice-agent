@@ -87,8 +87,42 @@ NAME_STOP_WORDS = frozenset(
 )  # fmt: skip
 MAX_NAME_WORDS = 3
 
-_BANGLA = re.compile(r"[ঀ-৿]")
-_LATIN_WORD = re.compile(r"[A-Za-z]+")
+# The call is in Bangla until the caller asks for English, even while they speak it; then
+# English until they ask for Bangla again.
+_ASKS_ENGLISH = _words(
+    _B + r"(?:ইংরেজি|ইংলিশ|ইংরেজী)(?:তে|য়|ে)?\s+(?:বলুন|বলেন|বলবেন|কথা)",
+    r"\b(?:speak|talk|say it|reply|answer)\s+(?:in\s+)?english\b",
+    r"\bin english,? please\b",
+)
+_ASKS_BANGLA = _words(
+    _B + r"বাংলা(?:য়|তে)?\s+(?:বলুন|বলেন|বলবেন|কথা)",
+    r"\b(?:speak|talk|say it|reply|answer)\s+(?:in\s+)?(?:bangla|bengali)\b",
+)
+
+# --- what the caller said about the patient ----------------------------------------------------
+
+# A problem the caller describes; the clause that holds one is kept in their own words.
+_PROBLEM_WORDS = _words(
+    _B + r"(?:ব্যথা|ব্যাথা|জ্বালা|পোড়া|জ্বর|সমস্যা|কাশি|চুলকানি|র‍্যাশ|বমি|মাথা ঘোরা|"
+    r"শ্বাসকষ্ট|ফোলা|রক্ত|প্রেশার|ডায়াবেটিস|অসুখ|অসুস্থ)",
+    r"\b(?:pain|ache|aches|fever|problem|cough|itch|itching|rash|vomit\w*|dizz\w*|"
+    r"swelling|bleeding|pressure|diabetes|sick|ill)\b",
+)
+_CLAUSE_END = re.compile(r"[,।?!.]+")
+_KIN_BN = (
+    r"(?:মা|বাবা|আম্মা|আব্বা|আম্মু|আব্বু|স্ত্রী|বউ|স্বামী|ছেলে|মেয়ে|ভাই|বোন|নানি|নানা|দাদি|দাদা|"
+    r"চাচা|চাচি|খালা|খালু|মামা|মামি|ফুফু|শাশুড়ি|শ্বশুর|বাচ্চা|ফ্যামিলি মেম্বার|আত্মীয়)"
+)
+_PATIENT_BN = re.compile(
+    _B + r"(?:আমার|আমাদের)\s+((?:\S+\s+){0,3}?" + _KIN_BN + r")(?:য়ের|য়েরও|ের|র|কে|য়)?(?![ঀ-৿])"
+)
+_PATIENT_EN = re.compile(
+    r"\b(?:my|for my|our)\s+((?:\w+\s+){0,2}?(?:mother|mom|father|dad|wife|husband|son|"
+    r"daughter|brother|sister|child|baby|kid|grandmother|grandfather|aunt|uncle|"
+    r"family member|relative))\b",
+    re.IGNORECASE,
+)
+
 _CASE_ENDINGS = ("দের", "কে", "ের", "র", "ে", "ও", "ই", "টা", "টি")
 
 
@@ -119,6 +153,10 @@ class CallState:
     done: list[dict[str, Any]] = field(default_factory=list)
     asked_list: bool = False
     turn: int = 0
+    # The caller's own words for the problem (the first time they describe one), and who the
+    # patient is when it is not the caller ("এক ফিমেল ফ্যামিলি মেম্বার"): never asked again.
+    problem: str = ""
+    patient: str = ""
 
 
 def _books(said: str) -> bool:
@@ -256,11 +294,25 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
 
 
 def _language(said: str, current: str) -> str:
-    if _BANGLA.search(said):
-        return "bn"
-    if len(_LATIN_WORD.findall(said)) >= 2:
+    if _ASKS_ENGLISH.search(said):
         return "en"
-    return current  # one word ("ok", a name) is no switch
+    if _ASKS_BANGLA.search(said):
+        return "bn"
+    return current
+
+
+def _problem(said: str) -> str:
+    """The clause where the caller describes a problem, in their words; '' when there is none."""
+    for clause in _CLAUSE_END.split(said):
+        if _PROBLEM_WORDS.search(clause):
+            return " ".join(clause.split())
+    return ""
+
+
+def _patient(said: str) -> str:
+    """Who the patient is when the caller speaks for someone else ("আমার মায়ের" -> "মা")."""
+    found = _PATIENT_BN.search(said) or _PATIENT_EN.search(said)
+    return " ".join(found.group(1).split()) if found else ""
 
 
 def track(
@@ -283,6 +335,8 @@ def track(
     # Only this turn: a list asked for once must not lift the two-sentence limit for the call.
     new.asked_list = bool(LIST_WORDS.search(said))
     _slots(said, today, new.booking)
+    new.problem = state.problem or _problem(said)
+    new.patient = state.patient or _patient(said)
     return new
 
 
@@ -292,6 +346,10 @@ _BOOKING_ORDER = ("doctor", "date", "time", "period", "name")
 def summary(state: CallState) -> str:
     """One short English line of what is known so far; empty when nothing is."""
     parts: list[str] = []
+    if state.problem:
+        parts.append(f"Problem: {state.problem}.")
+    if state.patient:
+        parts.append(f"Patient: the caller's {state.patient}.")
     known = [f"{key} {state.booking[key]}" for key in _BOOKING_ORDER if state.booking.get(key)]
     if known:
         parts.append(f"Booking so far: {', '.join(known)}.")

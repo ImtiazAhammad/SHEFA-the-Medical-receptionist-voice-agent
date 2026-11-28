@@ -28,7 +28,7 @@ from shefa.phone_words import speak_digits
 from shefa.pipeline import guided
 from shefa.pipeline.confirm import declined_text, read_back, reask_text
 from shefa.session.manager import CallSession
-from tests.unit.test_brain_engine import TODAY, FakeLLM, Recorder, route_json
+from tests.unit.test_brain_engine import TODAY, FakeLLM, Recorder, _english_if_asked, route_json
 
 FROZEN_NOW = datetime(TODAY.year, TODAY.month, TODAY.day, 8, 0, tzinfo=CLINIC_TZ)
 TOMORROW = "2026-11-26"  # a Thursday: Dr Rahman sits 16:00-20:00
@@ -130,6 +130,7 @@ def identified_session(name: str = "করিম") -> CallSession:
 
 def say(session, said, llm, speak=None):
     speak = speak or Recorder()
+    _english_if_asked(session, said)
     session.add_turn("user", said)
     spoken = asyncio.run(Brain().turn(session, said, llm, speak, today=TODAY))
     session.add_turn("assistant", spoken)
@@ -563,10 +564,10 @@ def test_an_emergency_while_a_name_is_awaited_is_not_taken_as_the_name(executor)
     assert session.state == "escalated"
 
 
-def test_a_number_said_in_words_is_read_back(executor):
+def test_a_number_said_in_english_words_is_read_back_in_them_on_a_bangla_call(executor):
     session = book_waiting_for_a_number(executor)
     speak = say(session, "zero one seven one two three four five six seven eight", FakeLLM())
-    assert speak.said == [f"Your number is {speak_digits(PHONE, 'en', style='en')}. Is that right?"]
+    assert speak.said == [f"আপনার নম্বর {speak_digits(PHONE, 'bn', style='en')}। ঠিক আছে?"]
 
 
 def test_an_information_caller_whose_tool_reply_fails_is_not_pushed_to_book(executor):
@@ -596,7 +597,7 @@ def test_an_information_caller_whose_tool_reply_fails_is_not_pushed_to_book(exec
 )
 def test_a_yes_with_a_change_or_a_refusal_books_nothing_and_goes_on_as_a_request(executor, line):
     session, _, _ = read_back_booking(executor)
-    reply = "Sure, tell me." if line.isascii() else "জি, বলুন।"
+    reply = "জি, বলুন।"  # an English line in a Bangla call is answered in Bangla
     llm = FakeLLM(reply, route=route_json("none", "calm", "booking"))
     speak = say(session, line, llm)
     assert executor.ran == []
@@ -1168,7 +1169,7 @@ def test_a_person_word_with_a_case_ending_still_hands_over(executor, line):
 @pytest.mark.parametrize("line", ["ঠিক আছে, ডাক্তার করিমের কাছে দিন", "হ্যাঁ, আমার মা", "yes, my wife"])
 def test_another_doctor_or_patient_voids_the_read_back(executor, line):
     session, _, _ = read_back_booking(executor)
-    reply = "Sure, tell me." if line.isascii() else "জি, বলুন।"
+    reply = "জি, বলুন।"  # an English line in a Bangla call is answered in Bangla
     speak = say(session, line, FakeLLM(reply, route=route_json()))
     assert speak.said == [reply]  # a new request through the model, not a re-ask
     assert load(session).pending is None and executor.ran == []
@@ -1377,6 +1378,7 @@ def test_c1_after_a_lookup_a_wrong_appointment_time_is_never_spoken(executor):
         speak = say(session, "আমার সিরিয়াল কখন?", FakeLLM(wrong, wrong, route=route_json()))
         assert wrong not in speak.said
     session.language = Language.ENGLISH
+    say(session, "please speak in English", FakeLLM("Sure.", route=route_json()))
     wrong = "You have an appointment with Dr Rahman on Sunday at 6 pm."
     speak = say(session, "When is my appointment?", FakeLLM(wrong, wrong, route=route_json()))
     assert wrong not in speak.said

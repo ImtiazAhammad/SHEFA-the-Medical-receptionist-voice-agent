@@ -212,13 +212,49 @@ def test_no_list_word_leaves_it_unset():
     assert after("ডাক্তার রহমান কখন বসেন").asked_list is False
 
 
-def test_the_turn_counts_and_the_language_follows_the_words():
-    state = after("hello there")
-    assert (state.turn, state.language) == (1, "en")
-    state = track(state, "আমি দেখাতে চাই", today=TODAY)
+def test_the_call_stays_in_bangla_while_the_caller_speaks_english():
+    state = after("I want to see a doctor tomorrow")
+    assert (state.turn, state.language) == (1, "bn")
+    state = track(state, "Can you tell me the fee please", today=TODAY)
     assert (state.turn, state.language) == (2, "bn")
-    state = track(state, "ok", today=TODAY)
-    assert state.language == "bn"  # one Latin word is no switch
+
+
+@pytest.mark.parametrize(
+    "asked",
+    ["please speak in English", "Can you talk English?", "ইংরেজিতে বলুন", "ইংলিশে কথা বলেন প্লিজ"],
+)
+def test_english_only_when_the_caller_asks_for_it_and_bangla_again_on_request(asked):
+    state = after(asked)
+    assert state.language == "en"
+    state = track(state, "what is the fee", today=TODAY)
+    assert state.language == "en"  # it stays English until asked back
+    state = track(state, "বাংলায় বলুন", today=TODAY)
+    assert state.language == "bn"
+
+
+def test_the_problem_and_the_patient_are_remembered():
+    state = after("আচ্ছা আমার বাসার এক ফিমেল ফ্যামিলি মেম্বারের প্রসাবে জ্বালা পোড়া আমি কোন বিভাগে দেখাইতে পারি")
+    assert "প্রসাবে জ্বালা পোড়া" in state.problem
+    assert "ফ্যামিলি মেম্বার" in state.patient
+    later = track(state, "ইউরোলজি বিভাগে দেখাইতে চাই", today=TODAY)
+    assert later.problem == state.problem  # the first description is kept
+    known = summary(later)
+    assert "Problem:" in known and "প্রসাবে জ্বালা পোড়া" in known
+    assert "Patient:" in known
+
+
+@pytest.mark.parametrize(
+    ("said", "patient"),
+    [
+        ("আমার মায়ের হাঁটুতে ব্যথা", "মা"),
+        ("my son has a fever", "son"),
+        ("আমার জ্বর", ""),
+    ],
+)
+def test_who_the_patient_is(said, patient):
+    state = after(said)
+    assert (patient in state.patient) if patient else state.patient == ""
+    assert state.problem
 
 
 def test_track_does_not_mutate_its_input():

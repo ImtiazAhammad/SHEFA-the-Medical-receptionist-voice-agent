@@ -147,7 +147,16 @@ def _session(said: str | None = None) -> CallSession:
     return session
 
 
+def _english_if_asked(session, said: str) -> None:
+    """An English test call is one where the caller asked for English at the start: a call
+    stays in Bangla while the caller just speaks English (`state._language`)."""
+    words = said.split()
+    if "brain" not in session.metadata and len(words) >= 2 and said.isascii():
+        save(session, CallState(language="en"))
+
+
 def _turn(session, said, llm, speak, **kw):
+    _english_if_asked(session, said)
     return asyncio.run(Brain().turn(session, said, llm, speak, today=TODAY, **kw))
 
 
