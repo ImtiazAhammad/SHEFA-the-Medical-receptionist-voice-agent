@@ -293,6 +293,23 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
         booking["name"] = name
 
 
+def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
+    """A yes to the slot SHEFA just offered ("কাল সন্ধ্যা ৬টায় বসবেন, দিয়ে দেব?" "হ্যাঁ") takes
+    that slot: its doctor, day and time replace what the caller asked for before ("পরশু", when
+    SHEFA had to offer Tuesday), unless this very line says its own. The booking is still read
+    back before anything is booked."""
+    from shefa.pipeline.confirm import yes_no
+
+    if not offer.rstrip().endswith("?") or yes_no(said) is not True:
+        return
+    offered: dict[str, str] = {}
+    _slots(offer, today, offered)
+    offered.pop("name", None)
+    own: dict[str, str] = {}
+    _slots(said, today, own)
+    state.booking.update({k: v for k, v in offered.items() if k not in own})
+
+
 def _language(said: str, current: str) -> str:
     if _ASKS_ENGLISH.search(said):
         return "en"

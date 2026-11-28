@@ -29,7 +29,7 @@ from shefa.brain.prompt import DIRECTORY_HEADER, compose
 from shefa.brain.retrieve import Hit as _RetrievedHit
 from shefa.brain.retrieve import retriever_for
 from shefa.brain.router import Route, route
-from shefa.brain.state import Cues, doctor_named, load, save, track
+from shefa.brain.state import Cues, doctor_named, load, save, take_offer, track
 from shefa.brain.tools import ToolCall
 from shefa.clinic import default_clinic_store
 from shefa.clinic.brief import directory_brief
@@ -476,6 +476,9 @@ class Brain:
         state = await asyncio.to_thread(
             track, load(session), said, previous=previous, cues=cues, today=today
         )
+        # The slot SHEFA offered last turn, when this line agrees to it.
+        offer = next((t["content"] for t in reversed(history[:-1]) if t["role"] == "assistant"), "")
+        await asyncio.to_thread(take_offer, state, offer, said, today)
         config = call_config(session)
         trace: dict[str, Any] = {
             "turn": state.turn,

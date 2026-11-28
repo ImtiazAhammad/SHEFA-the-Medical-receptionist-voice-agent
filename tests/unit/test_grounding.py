@@ -110,3 +110,11 @@ def test_a_time_is_only_added_to_a_tool_that_takes_one():
 def test_the_last_mention_wins_when_the_caller_corrects_or_moves(said, day, time):
     assert parse_date(said, SUNDAY) == day
     assert parse_time(said) == time
+
+
+@pytest.mark.parametrize(
+    ("said", "time"),
+    [("দুপুর দেড়টায়", "13:30"), ("দুপুর আড়াইটা", "14:30"), ("রাত দেড়টায়", "01:30")],
+)
+def test_half_past_one_and_two_have_their_own_words(said, time):
+    assert parse_time(said) == time

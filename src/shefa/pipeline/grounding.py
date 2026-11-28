@@ -80,6 +80,8 @@ _BN_CLOCK = re.compile(
     rf"(?:\s*(?P<minute>{_NUMBER})\s*মিনিট)?"
 )
 _EN_CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.IGNORECASE)
+# Half past one and two have words of their own: "দেড়টা" is 1:30, "আড়াইটা" 2:30.
+_BN_HALF_CLOCK = re.compile(r"(?P<half>দেড়|আড়াই)\s*টা(?:য়|র)?")
 
 
 def _int(token: str) -> int | None:
@@ -145,6 +147,11 @@ def parse_time(text: str) -> str | None:
         clock = _to_24h(hour, period)
         if clock is not None and minute is not None and minute <= 59:
             candidates.append((match.start(), f"{clock:02d}:{minute:02d}"))
+    for match in _BN_HALF_CLOCK.finditer(digits):
+        period = _period_before(digits, match.start())
+        clock = _to_24h(1 if match["half"] == "দেড়" else 2, period)
+        if clock is not None:
+            candidates.append((match.start(), f"{clock:02d}:30"))
     return max(candidates)[1] if candidates else None
 
 

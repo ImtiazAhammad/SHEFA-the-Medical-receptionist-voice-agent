@@ -1426,3 +1426,36 @@ def test_a_yes_that_repeats_the_cancel_cancels_in_the_brain(executor, yes):
     say(session, "বাতিল করুন", FakeLLM("unused", route=route_json("cancel_booking")))
     say(session, yes, FakeLLM())
     assert brain_actions.succeeded(load(session), session) == {"cancel_booking"}
+
+
+# --- 2026-11-28: a yes to the slot SHEFA offered takes that slot -------------------------------
+
+
+def test_a_yes_to_the_slot_shefa_offered_reads_back_that_slot_and_books_nothing_yet(executor):
+    executor.previews["book_appointment"] = BOOK_PREVIEW
+    session = identified_session()
+    session.add_turn("user", "ডাক্তার রহমানের কাছে দেখাতে চাই")
+    session.add_turn("assistant", "ডাক্তার রহমান কাল সন্ধ্যা ৬টায় বসবেন, সিরিয়াল দিয়ে দেব?")
+    say(session, "হ্যাঁ ঠিক আছে", FakeLLM("unused", route=route_json("book", "calm", "booking")))
+    pending = load(session).pending
+    assert pending is not None and pending["tool"] == "book"
+    assert (pending["args"]["date"], pending["args"]["time"]) == (TOMORROW, "18:00")
+    assert executor.previewed and executor.ran == []
+
+
+def test_an_offer_the_caller_did_not_take_sets_no_slot(executor):
+    session = identified_session()
+    session.add_turn("assistant", "ডাক্তার রহমান কাল সন্ধ্যা ৬টায় বসবেন, সিরিয়াল দিয়ে দেব?")
+    say(session, "না, আরেকটু ভেবে দেখি", FakeLLM("জি, ঠিক আছে।", route=route_json()))
+    assert "time" not in load(session).booking
+
+
+def test_an_accepted_offer_replaces_the_day_the_caller_asked_for(executor):
+    # The 2026-11-28 call: পরশু had no slot, SHEFA offered another day, the caller said yes.
+    executor.previews["book_appointment"] = BOOK_PREVIEW
+    session = identified_session()
+    say(session, "পরশু ডাক্তার রহমানের কাছে দেখাতে চাই", FakeLLM("জি, দেখছি।", route=route_json()))
+    session.add_turn("assistant", "পরশু খালি নেই। কাল সন্ধ্যা ৬টায় সিরিয়াল আছে, নেবেন?")
+    say(session, "হ্যাঁ ঠিক আছে", FakeLLM("unused", route=route_json("book", "calm", "booking")))
+    pending = load(session).pending
+    assert (pending["args"]["date"], pending["args"]["time"]) == (TOMORROW, "18:00")
