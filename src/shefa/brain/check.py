@@ -920,6 +920,47 @@ def _in_today(subjects: list[tuple[str, _Subject]], grounds: Grounds) -> Verdict
     return None
 
 
+# --- titles, departments and "are you a person?" -------------------------------------------------
+
+# A doctor's title as callers hear it, by rank. The plain one is checked last, so "Assistant
+# Professor" is never read as "Professor".
+_TITLE_RANKS = (
+    ("associate", r"সহযোগী\s+অধ্যাপক|অ্যাসোসিয়েট\s+প্রফেসর|associate\s+professor"),
+    ("assistant", r"সহকারী\s+অধ্যাপক|অ্যাসিস্ট্যান্ট\s+প্রফেসর|assistant\s+professor"),
+    ("professor", r"অধ্যাপক|প্রফেসর|professor|prof\.?"),
+    ("consultant", r"কনসালট্যান্ট|কনসালটেন্ট|পরামর্শক|consultant"),
+)
+_TITLE_SAID = re.compile(
+    "|".join(f"(?P<{key}>{pattern})" for key, pattern in _TITLE_RANKS), re.IGNORECASE
+)
+
+
+def _ranks(text: str) -> set[str]:
+    return {m.lastgroup for m in _TITLE_SAID.finditer(text) if m.lastgroup}
+
+
+def _title_fault(text: str, grounds: Grounds) -> Verdict | None:
+    """A title said before a doctor's name must be the one the directory gives that doctor:
+    "প্রফেসর ডাক্তার সাহা" is refused when Dr Saha is an Assistant Professor."""
+    lines = _doctor_lines(grounds)
+    for m in _TITLE_SAID.finditer(text):
+        after = text[m.end() : m.end() + 40]
+        names = set(_titled_names(after)) or set(_stems(next(iter(_words(after)), "")))
+        own = [line for line in lines if _line_doctors(line) & names]
+        if own and m.lastgroup not in set().union(*(_ranks(line) for line in own)):
+            return _fact("title", m.group())
+    return None
+
+
+_CLAIMS_HUMAN = re.compile(
+    _B + r"আমি\s+(?:একজন\s+)?(?:আসল\s+)?মানুষ(?!\s*(?:নই|না))" + _E
+    + "|" + _B + r"রোবট\s+(?:না|নই)" + _E
+    + r"|\bI(?:'m|\s+am)\s+(?:a\s+)?(?:real\s+)?(?:human|person)\b"
+    + r"|\bnot\s+a\s+(?:robot|machine|bot|computer)\b",
+    re.IGNORECASE,
+)
+
+
 def _fact(what: str, said: str) -> Verdict:
     return Verdict(False, "fact", f"the {what} {said} is not in the facts")
 
@@ -2140,6 +2181,13 @@ def check_sentence(sentence: str, grounds: Grounds, *, goal: str, language: str)
         return _fact("day", day)
     if fault := _in_today(subjects, grounds):
         return fault
+    if fault := _title_fault(text, grounds):
+        return fault
+    if _CLAIMS_HUMAN.search(text):
+        return Verdict(False, "human", "it claims to be a person")
+    departments = _departments(grounds, _doctor_groups(grounds))
+    if departments and _unmatched_department(text, departments) and not _NEGATED_CLAIM.search(text):
+        return Verdict(False, "fact", "it names a department this clinic does not have")
     if name := _unknown_doctor(text, known):
         return Verdict(False, "fact", f"the doctor's name {name} is not in the facts")
     if day := _open_on_a_closed_day(text, grounds.texts):

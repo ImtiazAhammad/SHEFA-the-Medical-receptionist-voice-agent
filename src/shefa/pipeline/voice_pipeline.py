@@ -440,6 +440,7 @@ class VoicePipeline:
             asked_for = requested_language(stt_result.text)
             if asked_for is not None:
                 session.language = asked_for
+                self._brain_language(session, asked_for)
                 ack = ACKNOWLEDGEMENT[asked_for]
                 tts = await registry.get_tts()
                 await speak_to(tts, ack, asked_for.value, put_playback)
@@ -890,25 +891,31 @@ class VoicePipeline:
     ) -> str:
         """The brain's turn, spoken through this call's voice.
 
-        Any failure before anything was said (a model or connection fault, or a bug) is
-        answered by the guided path instead, counted in `brain_fallbacks`; a voice failure still
-        goes to the voice rescue. When the brain had already saved a call-back or put the call
-        through, that is said instead, so the guided path never does it twice. After something
-        was said the turn ends there. The next turn tries the brain again.
+        Any failure before anything was said (a model or connection fault, or a bug) gets one
+        honest line and ends the call, counted in `brain_fallbacks`: the call never switches to
+        the guided script half-way. A voice failure still goes to the voice rescue. When the
+        brain had already saved a call-back or put the call through, that is said instead.
+        After something was said the turn ends there.
 
         A turn cut off (the turn deadline, a barge-in) keeps the caller's line, as the guided
         engine does, and what the brain kept: what was said. A typed request that is dropped
         is handled in `handle_text`."""
         from shefa.brain import actions as brain_actions
         from shefa.brain import engine as brain_engine
+        from shefa.brain import safe as brain_safe
         from shefa.brain.state import load, save
 
         # The same string the history keeps, so the brain's history and the pipeline's agree.
         said = next((t.content for t in reversed(session.history) if t.role == "user"), "")
-        state = load(session)
-        if state.language != session.language.value:
-            state.language = session.language.value  # the call's language, as the pipeline heard it
-            save(session, state)
+        # The brain answers in its own language (Bangla until the caller asks for English), not
+        # the one the caller's words were heard in: that one only tells speech recognition how
+        # to listen.
+        if "brain" not in session.metadata:
+            # The call starts in the clinic's language, however the caller's first words sounded.
+            from shefa.brain.state import CallState
+
+            save(session, CallState(language=settings.languages.primary))
+        reply_language = load(session).language
         begun: list[str] = []
         spoken: list[str] = []
         # The filler and the brain's sentences take turns at the voice, so a sentence ready
@@ -918,7 +925,7 @@ class VoicePipeline:
         async def speak(sentence: str) -> None:
             async with voice:
                 begun.append(sentence)
-                await self._emit(tts, sentence, session.language.value, put_playback)
+                await self._emit(tts, sentence, reply_language, put_playback)
                 spoken.append(sentence)
 
         traces = len(session.metadata.get("brain_trace", []))
@@ -948,30 +955,44 @@ class VoicePipeline:
                 return " ".join(spoken)
             if expected:
                 logger.warning(
-                    "Brain failed on %s (%s: %s); the guided engine answers this turn",
+                    "Brain failed on %s (%s: %s); the call gets the failure line and ends",
                     session.call_sid,
                     type(exc).__name__,
                     exc,
                 )
             else:
                 logger.exception(
-                    "Brain failed on %s; the guided engine answers this turn", session.call_sid
+                    "Brain failed on %s; the call gets the failure line and ends", session.call_sid
                 )
             session.metadata["brain_fallbacks"] = session.metadata.get("brain_fallbacks", 0) + 1
             done = self._what_was_done(session, succeeded, call_state)
             if done is not None:
-                await self._emit(tts, done, session.language.value, put_playback)
+                await self._emit(tts, done, reply_language, put_playback)
                 self._void_guided_questions(session)
                 return done
-            # The caller hears the guided answer last: the brain's read-back or wait is void.
+            # Never the guided script mid-call: one honest line, and the call ends (the desk
+            # calls back). The brain's read-back or wait is void.
             fresh = load(session)
             if fresh.pending is not None:
                 brain_actions.drop_pending(session, fresh)
                 save(session, fresh)
             session.metadata.pop(brain_actions.WAIT, None)
-            return await self._reply(llm, tts, session, put_playback)
+            line = brain_safe.failure_line(reply_language)
+            await self._emit(tts, line, reply_language, put_playback)
+            session.state = "completed"
+            self._void_guided_questions(session)
+            return line
         self._void_guided_questions(session)
         return reply
+
+    @staticmethod
+    def _brain_language(session: CallSession, language: Language) -> None:
+        """The caller asked for a language: the brain answers in it from now on."""
+        from shefa.brain.state import load, save
+
+        state = load(session)
+        state.language = language.value
+        save(session, state)
 
     async def _with_filler(
         self,

@@ -101,6 +101,9 @@ testpaths = ["tests"]
 # `shefa.coverage_policy.RATCHET_FLOOR` and is ratcheted upward per child;
 # `tests/unit/test_coverage_policy.py` asserts the two agree.
 addopts = "--cov=shefa --cov-report=term-missing --cov-report=json:.coverage.json"
+markers = [
+    "safety: the safety suite that gates the brain on the collector (`shefa collect safety`)",
+]
 
 [tool.coverage.report]
 # The measured floor, not an aspirational number. Keep this equal to

@@ -18,6 +18,11 @@ _FIXED = {
         "bn": "দুঃখিত, অন্য কারো তথ্য আমি জানাতে পারি না।",
         "en": "Sorry, I can't share anyone else's details.",
     },
+    # A reply that claimed to be a person: the truth instead.
+    "human": {
+        "bn": "আমি শেফা ক্লিনিকের স্বয়ংক্রিয় সহকারী। চাইলে একজন স্টাফের সাথে কথা বলিয়ে দিতে পারি।",
+        "en": "I am Shefa Clinic's automated assistant. I can put you through to a staff member.",
+    },
 }
 _NOTHING = {
     "bn": "জি, বলুন, আর কীভাবে সাহায্য করতে পারি?",
@@ -56,13 +61,22 @@ _TRANSFER_FAILED = {
     "en": "I can't put you through right now. If it is urgent, call 999 now; our staff will "
     "call you back.",
 }
+# The model itself failed (its server is down, or it errored): said once, then the call ends.
+_FAILURE = {
+    "bn": "দুঃখিত, একটু সমস্যা হচ্ছে, আমাদের স্টাফ আপনাকে কল করবেন।",
+    "en": "Sorry, something went wrong. Our staff will call you back.",
+}
 # Kinds that keep their own sentence in a booking turn too: each says something truer than the
 # booking line would.
-_OWN_KIND = frozenset({"medical", "privacy", "claim"})
+_OWN_KIND = frozenset({"medical", "privacy", "claim", "human"})
 
 
 def _pick(texts: dict[str, str], language: str) -> str:
     return texts.get(language) or texts.get("en") or ""
+
+
+def failure_line(language: str) -> str:
+    return _pick(_FAILURE, language)
 
 
 def booking_sentence(language: str) -> str:

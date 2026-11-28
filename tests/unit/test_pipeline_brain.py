@@ -31,7 +31,6 @@ from shefa.brain import safe
 from shefa.brain.config import ENGINE_ACK
 from shefa.brain.engine import Brain
 from shefa.brain.state import CallState, load, save
-from shefa.clinic import default_clinic_store
 from shefa.config.settings import settings
 from shefa.models.base import Language, LLMResult, StreamEvent, STTResult
 from shefa.models.registry import registry
@@ -148,7 +147,6 @@ def test_a_read_back_cut_off_by_a_barge_in_is_not_left_waiting_for_a_yes(executo
 
 
 GUIDED_REPLY = "guided says this"
-_REAL_GUIDED_REPLY = VoicePipeline._reply  # before any test stubs it
 
 
 def _connection_error() -> openai.APIConnectionError:
@@ -256,18 +254,19 @@ async def test_a_typed_turn_goes_through_the_brain_with_the_history_string(agent
     [_connection_error(), TimeoutError(), ConnectionError("down"),
      MalformedLLMOutputError("empty")],
 )  # fmt: skip
-async def test_a_brain_failing_before_it_speaks_gets_the_guided_reply(agent, error):
+@pytest.mark.safety
+async def test_a_brain_failing_before_it_speaks_gets_the_failure_line_and_the_call_ends(
+    agent, error
+):
     FakeBrain.lines, FakeBrain.error = [], error
     pipe = VoicePipeline()
     out = await pipe.handle_text("CA-fall", "ফি কত?")
-    assert out["reply"] == GUIDED_REPLY and agent.guided == ["ফি কত?"]
+    assert out["reply"] == safe.failure_line("bn")
+    assert out["reply"] == "দুঃখিত, একটু সমস্যা হচ্ছে, আমাদের স্টাফ আপনাকে কল করবেন।"
+    assert agent.guided == []  # never the guided script half-way through a call
     session = await pipe.session_for("CA-fall")
     assert session.metadata["brain_fallbacks"] == 1
-    FakeBrain.error = None
-    FakeBrain.lines = ["জি।"]
-    again = await pipe.handle_text("CA-fall", "আচ্ছা")
-    assert again["reply"] == "জি।"  # the next turn tries the brain again
-    assert session.metadata["brain_fallbacks"] == 1
+    assert session.state == "completed"
 
 
 async def test_review_focus_5_a_brain_failing_after_it_spoke_keeps_what_was_said(agent):
@@ -280,13 +279,13 @@ async def test_review_focus_5_a_brain_failing_after_it_spoke_keeps_what_was_said
     assert "brain_fallbacks" not in session.metadata
 
 
-async def test_a_brain_bug_before_it_speaks_gets_the_guided_reply_and_a_traceback(agent, caplog):
+async def test_a_brain_bug_before_it_speaks_gets_the_failure_line_and_a_traceback(agent, caplog):
     # Fix round 1, ruling 3: any Exception before speech (a bug too) never silences the turn.
     FakeBrain.lines, FakeBrain.error = [], KeyError("slot")
     pipe = VoicePipeline()
     with caplog.at_level("ERROR"):
         out = await pipe.handle_text("CA-bug", "ফি কত?")
-    assert out["reply"] == GUIDED_REPLY and agent.guided == ["ফি কত?"]
+    assert out["reply"] == safe.failure_line("bn") and agent.guided == []
     assert any(r.exc_info and r.exc_info[0] is KeyError for r in caplog.records)
     session = await pipe.session_for("CA-bug")
     assert session.metadata["brain_fallbacks"] == 1
@@ -316,9 +315,9 @@ async def test_a_fallback_voids_the_brains_open_read_back(agent):
     session.metadata[brain_actions.WAIT] = {"for": "phone", "tool": "book", "args": {}}
     session.add_turn("user", "ফি কত?")
     FakeBrain.lines, FakeBrain.error = [], _connection_error()
-    reply = await VoicePipeline()._generate_reply(_QuietLLM(), None, session, None)
-    assert reply == GUIDED_REPLY
-    # The caller heard the guided answer last: a "yes" now is no yes to the brain's read-back.
+    reply = await VoicePipeline()._generate_reply(_QuietLLM(), _SilentVoice(), session, _sink)
+    assert reply == safe.failure_line("bn")
+    # The call ended on the failure line: nothing is left waiting for a "yes".
     assert load(session).pending is None
     assert brain_actions.WAIT not in session.metadata
 
@@ -346,7 +345,10 @@ async def test_the_brain_speaks_through_the_pipelines_voice(agent):
     assert voice.spoken == [("জি।", "bn"), ("বলুন।", "bn")]
 
 
-async def test_the_brain_starts_in_the_calls_language(agent, monkeypatch):
+@pytest.mark.parametrize(("primary", "start"), [("bn", "bn"), ("en", "en")])
+async def test_the_brain_starts_in_the_clinics_language_not_the_callers_words(
+    agent, monkeypatch, primary, start
+):
     seen = []
 
     class Looks(FakeBrain):
@@ -355,10 +357,13 @@ async def test_the_brain_starts_in_the_calls_language(agent, monkeypatch):
             return await super().turn(session, said, llm, speak, **kw)
 
     monkeypatch.setattr(brain_engine, "Brain", Looks)
+    monkeypatch.setattr(settings.languages, "primary", primary)
+    # The caller spoke English, so speech recognition heard English; the brain still starts in
+    # the clinic's language and stays there until the caller asks for another.
     session = CallSession(call_sid="CA-en", language=Language.ENGLISH)
     session.add_turn("user", "ok")
     await VoicePipeline()._generate_reply(_QuietLLM(), _SilentVoice(), session, _sink)
-    assert seen == ["en"]
+    assert seen == [start]
 
 
 class _SilentVoice:
@@ -686,46 +691,6 @@ async def test_a_guided_call_freezes_only_its_engine_an_agent_call_the_whole_sna
     assert agent_call.metadata["brain_config"]["prompt.persona"]
 
 
-async def test_a_yes_to_the_fallbacks_read_back_books(agent, monkeypatch):
-    """Ruling 4: the guided fallback ended on a read-back, so guided hears the answer."""
-    from shefa.tools.executor import preview_action
-
-    monkeypatch.setattr(settings.pipeline.llm, "tool_calls", False)
-    pipe = VoicePipeline()
-    store = default_clinic_store()
-    session = await pipe._session_manager.get_or_create("CA-lost")
-    session.patient_id = str(store.upsert_patient("01712345678", "করিম"))
-    rahman = next(d for d in store.doctors() if d["name_en"] == "Rahman")
-    args = {"doctor_id": rahman["id"], "doctor_name": "Rahman", "date": "2026-11-26",
-            "time": "18:00"}  # fmt: skip
-    preview = await preview_action("book_appointment", args, session)
-    assert "preview" in preview
-
-    async def guided_reads_back(self, llm, tts, session, put_playback):
-        session.metadata["pending"] = {
-            "name": "book_appointment", "arguments": args, "preview": preview["preview"],
-        }  # fmt: skip
-        return "ডাক্তার রহমান, কাল সন্ধ্যা ৬টা। ঠিক আছে?"
-
-    monkeypatch.setattr(VoicePipeline, "_reply", guided_reads_back)
-    FakeBrain.lines, FakeBrain.error = [], _connection_error()
-    await pipe.handle_text("CA-lost", "কাল সন্ধ্যা ৬টায় ডাক্তার রহমান")
-    assert "pending" in session.metadata
-    # The brain would answer the "yes" now; it must not get the turn.
-    monkeypatch.setattr(VoicePipeline, "_reply", _REAL_GUIDED_REPLY)
-    FakeBrain.error = None
-    FakeBrain.seen = []
-    out = await pipe.handle_text("CA-lost", "হ্যাঁ")
-    assert FakeBrain.seen == []
-    assert "book_appointment" in out["actions"]
-    patient = store.upsert_patient("01712345678")
-    assert [a["start_time"] for a in store.appointments_for_patient(patient)] == ["18:00"]
-    assert "pending" not in session.metadata
-    FakeBrain.seen = []
-    await pipe.handle_text("CA-lost", "ধন্যবাদ")
-    assert FakeBrain.seen  # the read-back settled: the brain answers again
-
-
 class _JsonSessions(SessionManager):
     """Sessions kept as JSON, as on Redis: every `get` is a fresh copy, only `save` persists."""
 
@@ -1021,7 +986,7 @@ async def test_m1_a_hung_model_hears_the_filler(monkeypatch):
     assert [text for text, _ in voice.spoken] == [FILLERS["bn"]]
 
 
-async def test_m1_the_filler_comes_first_and_never_blocks_the_fallback(agent, monkeypatch):
+async def test_m1_the_filler_comes_first_and_never_blocks_the_failure_line(agent, monkeypatch):
     from shefa.pipeline.voice_pipeline import FILLERS
 
     monkeypatch.setattr(settings.pipeline.llm, "filler_after_s", 0.05)
@@ -1037,9 +1002,9 @@ async def test_m1_the_filler_comes_first_and_never_blocks_the_fallback(agent, mo
     session.add_turn("user", "ফি কত?")
     voice = _SilentVoice()
     reply = await VoicePipeline()._brain_reply(_QuietLLM(), voice, session, _sink)
-    assert [text for text, _ in voice.spoken] == [FILLERS["bn"]]
-    assert reply == GUIDED_REPLY  # the filler is no answer: the guided engine still answers
-    assert agent.guided == ["ফি কত?"]
+    # The filler is no answer: the failure line still follows it.
+    assert [text for text, _ in voice.spoken] == [FILLERS["bn"], safe.failure_line("bn")]
+    assert reply == safe.failure_line("bn") and agent.guided == []
 
 
 async def test_m1_a_quick_brain_turn_has_no_filler(agent, monkeypatch):
