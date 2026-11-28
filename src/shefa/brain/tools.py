@@ -451,6 +451,11 @@ def resolve(
     call: ToolCall, session: CallSession, state: CallState, *, today: date
 ) -> Resolved | ToolProblem:
     """The executor tool and arguments for ``call``, or what to ask the caller first."""
+    # A new booking settles its doctor, day and time first: the number is asked for last, as a
+    # front desk does. The other tools act on the caller's own bookings, so they need it first.
+    if call.name == "book" and not session.patient_id:
+        result = _resolve(call, session, state, today)
+        return result if isinstance(result, ToolProblem) else ToolProblem(NOT_IDENTIFIED)
     if call.name in _IDENTITY_TOOLS and not session.patient_id:
         return ToolProblem(NOT_IDENTIFIED)
     result = _resolve(call, session, state, today)

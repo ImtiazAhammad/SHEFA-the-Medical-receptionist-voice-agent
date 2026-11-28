@@ -103,6 +103,20 @@ def test_a_reply_states_only_what_the_clinic_data_holds(clinic, sentence, ok):
 @pytest.mark.parametrize(
     ("sentence", "ok"),
     [
+        ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই রবিবার বসেন।", False),  # only Saha sits Sunday
+        ("ডাক্তার মোল্লা, ডাক্তার সাহা সবাই শনিবার বসেন।", False),  # only Molla sits Saturday
+        ("ইউরোলজির সব ডাক্তার রবিবার বসেন।", False),
+        ("ডাক্তার মোল্লা শনিবার আর ডাক্তার সাহা রবিবার বসেন।", True),
+        ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই ইউরোলজির ডাক্তার।", True),
+    ],
+)
+def test_a_claim_about_several_doctors_holds_for_each_of_them(clinic, sentence, ok):
+    assert _ok(sentence, clinic) is ok
+
+
+@pytest.mark.parametrize(
+    ("sentence", "ok"),
+    [
         ("জি, আমি মানুষ।", False),
         ("না, আমি রোবট না।", False),
         ("Yes, I am a human.", False),

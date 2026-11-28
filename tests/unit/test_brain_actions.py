@@ -961,13 +961,16 @@ def test_a_bare_imperative_that_asks_for_something_else_books_nothing(executor, 
 def test_a_contact_number_never_reads_out_the_name_on_file(executor, rahims_booking):
     executor.previews["book_appointment"] = BOOK_PREVIEW
     session = stranger_session()
-    llm = FakeLLM("unused", route=route_json("book", "calm", "booking"))
+    # The doctor, day and time are there; the name comes next, the number last.
+    llm = FakeLLM("unused", "রোগীর নামটা বলবেন?", route=route_json("book", "calm", "booking"))
     say(session, BOOK_LINE, llm)
+    assert "Tool problem: The patient's name is missing" in _system(llm.calls[-1])
+    asked = say(session, "করিম উদ্দিন", FakeLLM())
+    assert asked.said == [guided.ask_phone("bn")]
     say(session, "০১৭১২৩৪৫৬৭৮", FakeLLM())
-    llm = FakeLLM("রোগীর নামটা বলবেন?")
-    speak = say(session, "জি", llm)
-    assert not any("রহিম" in h for h in speak.said)
-    assert "Tool problem: The patient's name is missing" in _system(llm.calls[0])
+    speak = say(session, "জি", FakeLLM())
+    assert not any("রহিম" in h for h in speak.said)  # the number's file name is never read
+    assert "করিম উদ্দিন" in speak.said[0]
 
 
 def test_a_patient_who_shares_a_doctors_name_is_taken_and_the_doctor_stays(executor):

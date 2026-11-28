@@ -377,6 +377,13 @@ def test_book_needs_an_identified_caller():
     assert run("book", args, who=None) == ToolProblem(NOT_IDENTIFIED)
 
 
+def test_a_booking_asks_for_the_number_last():
+    # A receptionist settles the doctor and the day first; the phone number comes at the end.
+    found = run("book", {"doctor": "Rahman"}, who=None)
+    assert isinstance(found, ToolProblem) and "day" in found.message
+    assert found != ToolProblem(NOT_IDENTIFIED)
+
+
 def test_resolved_book_satisfies_the_executor():
     args = {"doctor": "Rahman", "day": "কাল", "time": "10:00", "name": "Karim"}
     resolved = run("book", args)

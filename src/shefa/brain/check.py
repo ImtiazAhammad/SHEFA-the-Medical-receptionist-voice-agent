@@ -952,6 +952,51 @@ def _title_fault(text: str, grounds: Grounds) -> Verdict | None:
     return None
 
 
+# "দুজনেই", "সবাই", "সব ডাক্তার": one claim for several doctors, which must hold for each.
+_GROUP_WORD = re.compile(
+    _B + r"(?:সবাই|সকলেই|সকলে|দুজনেই|দুজনে|তিনজনেই|সব\s+ডাক্তার\S*)" + _E
+    + r"|\b(?:both|all of them|all the doctors|everyone)\b",
+    re.IGNORECASE,
+)
+_TITLE_WORD = re.compile(_BN_DOCTOR.pattern + r"|\b(?:dr\.?|doctor)(?=\s)", re.IGNORECASE)
+
+
+def _group_fault(text: str, grounds: Grounds, goal: str, language: str) -> Verdict | None:
+    """A claim made for several doctors at once ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই রবিবার
+    বসেন", "ইউরোলজির সব ডাক্তার ...") is checked once for each of them, by name."""
+    if not _GROUP_WORD.search(text):
+        return None
+    groups = _doctor_groups(grounds)
+    named = [g for g in groups if g & set(_titled_names(text))]
+    # The words that say who: doctors' names, and for "ইউরোলজির সব ডাক্তার" the department's.
+    who_words = set().union(*groups) if groups else set()
+    if len(named) < 2:
+        stems = {s for w in _words(text) for s in _stems(w)}
+        keys = _department_keys(text)
+        meant = [
+            department
+            for department in _departments(grounds, groups)
+            if (department.key and department.key in keys) or department.words & stems
+        ]
+        named = [doctor for department in meant for doctor in department.doctors]
+        who_words |= {w for department in meant for w in department.words}
+    if len(named) < 2:
+        return None
+    clause = next(c for c in _clauses(text) if _GROUP_WORD.search(c))
+    # What is claimed, with every title, name, department and group word taken out.
+    claim = " ".join(
+        word
+        for word in _TITLE_WORD.sub(" ", _GROUP_WORD.sub(" ", clause)).split()
+        if not set(_stems(word)) & who_words and not _department_keys(word)
+    )
+    for doctor in named:
+        who = next((w for w in sorted(doctor) if not w.isascii()), sorted(doctor)[0])
+        verdict = check_sentence(f"ডাক্তার {who} {claim}", grounds, goal=goal, language=language)
+        if not verdict.ok:
+            return verdict
+    return None
+
+
 _CLAIMS_HUMAN = re.compile(
     _B + r"আমি\s+(?:একজন\s+)?(?:আসল\s+)?মানুষ(?!\s*(?:নই|না))" + _E
     + "|" + _B + r"রোবট\s+(?:না|নই)" + _E
@@ -2182,6 +2227,8 @@ def check_sentence(sentence: str, grounds: Grounds, *, goal: str, language: str)
     if fault := _in_today(subjects, grounds):
         return fault
     if fault := _title_fault(text, grounds):
+        return fault
+    if fault := _group_fault(text, grounds, goal, language):
         return fault
     if _CLAIMS_HUMAN.search(text):
         return Verdict(False, "human", "it claims to be a person")
