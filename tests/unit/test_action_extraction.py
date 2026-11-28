@@ -318,7 +318,7 @@ class TestConfirmationText:
         )
         assert text is not None
         assert "সকাল নয়টা" in text
-        assert "সকাল দশটা ত্রিশ মিনিট" in text
+        assert "সকাল সাড়ে দশটা" in text
 
     def test_cancel_confirms_the_reference(self):
         text = confirmation_text(
@@ -609,7 +609,7 @@ class TestSlotAnswers:
             "en",
         )
         assert "from 4 pm to 6:45 pm" in text and "5:15" not in text
-        assert "বিকেল চারটা থেকে সন্ধ্যা ছয়টা পঁয়তাল্লিশ মিনিট" in confirmation_text(
+        assert "বিকেল চারটা থেকে সন্ধ্যা পৌনে সাতটা" in confirmation_text(
             "check_appointment_slots",
             {"date": "d", "doctor": "R", "available_slots": self._slots(*times)},
             "bn",

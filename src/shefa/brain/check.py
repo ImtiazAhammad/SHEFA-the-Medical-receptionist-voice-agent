@@ -101,7 +101,7 @@ class Verdict:
 
 _DIGIT = "0-9০-৯"
 _TO_ASCII = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
-_CLOCK = re.compile(rf"(?<![{_DIGIT}])([{_DIGIT}]{{1,2}}):[{_DIGIT}]{{2}}")
+_CLOCK = re.compile(rf"(?<![{_DIGIT}])([{_DIGIT}]{{1,2}}):([{_DIGIT}]{{2}})")
 _PHONE = re.compile(rf"[{_DIGIT}](?:-?[{_DIGIT}]){{6,}}")
 # Endings a number word takes ("ছয়টায়", "পাঁচশোর", "দশে", "সাতজন", "তিনদিনে"); one ends the
 # number. Longest first, so "দিনে" is cut before "ে".
@@ -352,6 +352,8 @@ def _numbers(text: str) -> frozenset[str]:
         hour = int(m.group(1))
         if hour <= 24:
             found.add(str(hour % 12 or 12))
+            if m.group(2) == "45":  # "পৌনে দশটা" is 9:45: the hour said is the next one
+                found.add(str((hour + 1) % 12 or 12))
     return frozenset(found)
 
 

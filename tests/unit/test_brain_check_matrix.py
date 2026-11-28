@@ -944,3 +944,20 @@ def test_c1_every_action_in_a_clause_is_checked():
         assert _claim_verdict(sentence, {"request_callback", "book"}).ok, sentence
     # The booking a cancel acts on is no booking claim of its own.
     assert _claim_verdict("Your appointment has been cancelled.", {"cancel_booking"}).ok
+
+
+
+@pytest.mark.parametrize(
+    ("words", "slot", "ok"),
+    [
+        ("বিকেল সাড়ে পাঁচটায়", "17:30", True),
+        ("সকাল পৌনে দশটায়", "09:45", True),
+        ("সকাল সোয়া দশটায়", "10:15", True),
+        ("সকাল পৌনে এগারোটায়", "09:45", False),
+        ("বিকেল সাড়ে ছয়টায়", "17:30", False),
+    ],
+)
+def test_natural_clock_words_rest_on_the_slot_they_say(words, slot, ok):
+    from shefa.brain.check import numbers_in
+
+    assert (numbers_in(words) <= numbers_in(f"free at {slot}")) is ok

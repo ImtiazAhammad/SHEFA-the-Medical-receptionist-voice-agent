@@ -55,6 +55,28 @@ def _en_clock(hour: int, minute: int) -> tuple[str, str]:
     )
 
 
+# How a Bangladeshi front desk says the quarter hours: "সাড়ে পাঁচটা", "পৌনে দশটা" (a quarter to
+# ten), "সোয়া দশটা"; half past one and two have their own words, "দেড়টা" and "আড়াইটা".
+_BN_HALF_PAST = {1: "দেড়", 2: "আড়াই"}
+
+
+def _bn_clock(hour: int, minute: int, at: bool) -> str:
+    """The clock words after the part of the day: 'সাড়ে পাঁচটা' ('সাড়ে পাঁচটায়' with `at`)."""
+    twelve = hour % 12 or 12
+    ending = "টায়" if at else "টা"
+    if minute == 0:
+        return f"{bn_number(twelve)}{ending}"
+    if minute == 30 and twelve in _BN_HALF_PAST:
+        return f"{_BN_HALF_PAST[twelve]}{ending}"
+    if minute == 30:
+        return f"সাড়ে {bn_number(twelve)}{ending}"
+    if minute == 15:
+        return f"সোয়া {bn_number(twelve)}{ending}"
+    if minute == 45:
+        return f"পৌনে {bn_number(twelve % 12 + 1)}{ending}"
+    return f"{bn_number(twelve)}টা {bn_number(minute)} মিনিট" + ("ে" if at else "")
+
+
 def spoken_time(value: str, language: str, *, at: bool = False) -> str:
     """'16:00' -> '4 pm' / 'বিকেল ৪টা' ('বিকেল ৪টায়' with `at`)."""
     parsed = _hm(value)
@@ -62,12 +84,7 @@ def spoken_time(value: str, language: str, *, at: bool = False) -> str:
         return str(value)
     hour, minute = parsed
     if language == "bn":
-        twelve = hour % 12 or 12
-        if minute == 0:
-            return f"{_bn_period(hour)} {bn_number(twelve)}{'টায়' if at else 'টা'}"
-        return f"{_bn_period(hour)} {bn_number(twelve)}টা {bn_number(minute)} মিনিট" + (
-            "ে" if at else ""
-        )
+        return f"{_bn_period(hour)} {_bn_clock(hour, minute, at)}"
     clock, suffix = _en_clock(hour, minute)
     return f"{clock} {suffix}"
 
