@@ -253,7 +253,7 @@ def test_ended_states_match_the_product():
     assert set(ENDED_STATES) == L.ENDED_STATES
 
 
-def test_sandbox_clinic_is_the_collection_clinic_and_the_real_database_is_untouched(tmp_path):
+def test_sandbox_clinic_is_shefa_clinic_and_the_real_database_is_untouched(tmp_path):
     from pathlib import Path
 
     from shefa.clinic import default as clinic_default
@@ -265,10 +265,15 @@ def test_sandbox_clinic_is_the_collection_clinic_and_the_real_database_is_untouc
     try:
         db = L.prepare_product(tmp_path)
         assert settings.storage.db_path == str(db) and db.parent == tmp_path / "live"
+        # A new file for the new clinic: the old sandbox (the 69-doctor roster) is left as it was.
+        assert db.name == "agent-sandbox-shefa.db"
         store = clinic_default.default_clinic_store()
-        assert len(store.departments()) == 23 and len(store.doctors()) == 69
-        assert store.find_department("নিউরোলজি বিভাগে দেখাব")["name_bn"] == "নিউরোলজি"
-        assert store.find_department("Neurology Department")["name_bn"] == "নিউরোলজি"
+        assert len(store.departments()) == 8 and len(store.doctors()) == 19
+        assert store.clinic_name("bn") == "শেফা ক্লিনিক"
+        assert store.clinic_name("en") == "Shefa Clinic"
+        assert store.find_department("ইউরোলজি বিভাগে দেখাব")["name_en"] == "Urology"
+        again = L.prepare_product(tmp_path)  # a restart seeds nothing twice
+        assert again == db and len(clinic_default.default_clinic_store().doctors()) == 19
     finally:
         settings.storage.db_path, clinic_default._store = old_path, old_store
     assert (real.stat().st_mtime if real.exists() else None) == before

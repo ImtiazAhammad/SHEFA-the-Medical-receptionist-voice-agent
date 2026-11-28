@@ -7,10 +7,10 @@ the product's voice. Every call is kept as a product test case: what was said, w
 what it answered, how long each step took, and the volunteer's verdict.
 
 Safety rails, all here so the API stays thin:
-- The agent runs on a SANDBOX clinic database (`data/collector/live/agent-sandbox.db`), seeded
-  from the collection's own made-up clinic. `prepare_product` points the product's storage there
-  BEFORE any product store is opened, so the real `data/shefa.db` is never written. Bookings made
-  in tests are wiped at start-up.
+- The agent runs on a SANDBOX clinic database (`data/collector/live/agent-sandbox-shefa.db`),
+  seeded from the fictional শেফা ক্লিনিক (`configs/clinic.shefa.yaml`). `prepare_product` points
+  the product's storage there BEFORE any product store is opened, so the real `data/shefa.db` is
+  never written. Bookings made in tests are wiped at start-up.
 - A few calls at a time (one GPU), one call per contributor, idle calls are ended.
 - Turns of one call never overlap; a retried upload gets the same answer, not a second turn.
 - Nothing heard -> "আবার বলবেন?" without asking the agent; three times -> the call ends.
@@ -105,122 +105,10 @@ class SharedSpeech:
 
 
 # ------------------------------------------------------------------------- sandbox clinic
-_LATIN = {
-    "আকন্দ": "Akanda",
-    "আক্তার": "Akter",
-    "আজাদ": "Azad",
-    "আফরোজা": "Afroza",
-    "আলম": "Alam",
-    "আহমেদ": "Ahmed",
-    "ইয়াসমিন": "Yasmin",
-    "ইসলাম": "Islam",
-    "কবির": "Kabir",
-    "করিম": "Karim",
-    "কাদের": "Kader",
-    "খাতুন": "Khatun",
-    "খান": "Khan",
-    "গাজী": "Gazi",
-    "ঘোষ": "Ghosh",
-    "চৌধুরী": "Chowdhury",
-    "জামান": "Zaman",
-    "জাহান": "Jahan",
-    "জোয়ার্দার": "Joardar",
-    "তরফদার": "Tarafdar",
-    "তানজিলা": "Tanzila",
-    "তালুকদার": "Talukder",
-    "তাসনিম": "Tasnim",
-    "দাস": "Das",
-    "দেওয়ান": "Dewan",
-    "নন্দী": "Nandi",
-    "নাসরিন": "Nasrin",
-    "নাহার": "Nahar",
-    "নুসরাত": "Nusrat",
-    "পাটোয়ারী": "Patwary",
-    "পারভীন": "Parvin",
-    "প্রামানিক": "Pramanik",
-    "ফকির": "Fakir",
-    "ফারহানা": "Farhana",
-    "ফেরদৌসী": "Ferdousi",
-    "বাকী": "Baki",
-    "বাশার": "Bashar",
-    "বিশ্বাস": "Biswas",
-    "বেগম": "Begum",
-    "ভূঁইয়া": "Bhuiyan",
-    "মজুমদার": "Majumder",
-    "মল্লিক": "Mallick",
-    "মাহমুদ": "Mahmud",
-    "মিত্র": "Mitra",
-    "মিয়া": "Mia",
-    "মুন্সী": "Munshi",
-    "মুস্তাফা": "Mustafa",
-    "মোর্শেদ": "Morshed",
-    "মোল্লা": "Molla",
-    "মৌসুমী": "Mousumi",
-    "রশিদ": "Rashid",
-    "রহমান": "Rahman",
-    "রায়": "Roy",
-    "রিয়াজ": "Riaz",
-    "রুমানা": "Rumana",
-    "লাইলা": "Laila",
-    "শারমিন": "Sharmin",
-    "শাহনাজ": "Shahnaz",
-    "শিকদার": "Sikder",
-    "শেখ": "Sheikh",
-    "সরকার": "Sarkar",
-    "সাবরিনা": "Sabrina",
-    "সাহা": "Saha",
-    "সিদ্দিকী": "Siddiqui",
-    "সুলতানা": "Sultana",
-    "সেলিনা": "Selina",
-    "হক": "Haque",
-    "হাওলাদার": "Howlader",
-    "হোসেন": "Hossain",
-}
-_RANK_EN = {"prof": "Professor", "assoc": "Associate Professor", "asst": "Assistant Professor"}
-_WEEKDAY_EN = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-
-
-def roster_directory() -> dict[str, Any]:
-    """The collection's made-up clinic (23 departments, 69 doctors) in the product's clinic file
-    format, so the live agent and the scripted calls describe the same clinic."""
-    from shefa.clinic.department_names import BY_KEY
-    from shefa.collector.scripts import ROSTER
-
-    departments = []
-    for key, dept in ROSTER.items():
-        names = BY_KEY[key]
-        doctors = []
-        for doc in dept["doctors"]:
-            doctors.append(
-                {
-                    "name": _LATIN.get(doc["surname"], doc["surname"]),
-                    "name_bn": doc["surname"],
-                    "qualification": "MBBS, FCPS",
-                    "visit_fee": doc["fee"],
-                    "profile": {
-                        "designation": _RANK_EN[doc["rank"]],
-                        "gender": "female" if doc["gender"] == "f" else "male",
-                        # how a symptom finds a doctor; urgent symptoms are never listed here
-                        "conditions": {"bn": list(dept["symptoms"]), "en": []},
-                    },
-                    "schedule": [
-                        {
-                            "days": [_WEEKDAY_EN[d] for d in doc["days"]],
-                            "start": doc["start"],
-                            "end": doc["end"],
-                            "slot_minutes": 15,
-                        }
-                    ],
-                }
-            )
-        departments.append(
-            {
-                "name": names["en"][0].title() if names["en"][0] != "ent" else "ENT",
-                "name_bn": dept["name"],
-                "doctors": doctors,
-            }
-        )
-    return {"departments": departments}
+# The fictional শেফা ক্লিনিক the live agent talks about (8 departments). A file of its own, so the
+# sandbox that held the scripted calls' 69-doctor roster is never overwritten.
+SANDBOX_DB = "agent-sandbox-shefa.db"
+SANDBOX_CLINIC = Path(__file__).resolve().parents[3] / "configs" / "clinic.shefa.yaml"
 
 
 def prepare_product(data_dir: Path) -> Path:
@@ -228,16 +116,18 @@ def prepare_product(data_dir: Path) -> Path:
     before anything opens a product store (clinic, calls, staff, audit)."""
     from shefa.config.settings import settings
 
-    db = Path(data_dir) / "live" / "agent-sandbox.db"
+    db = Path(data_dir) / "live" / SANDBOX_DB
     db.parent.mkdir(parents=True, exist_ok=True)
     settings.storage.db_path = str(db)
     from shefa.clinic.default import set_default_clinic_store
-    from shefa.clinic.loader import import_directory
+    from shefa.clinic.loader import import_directory_file
     from shefa.clinic.store import ClinicStore
 
     store = ClinicStore(db)
     if not store.departments():
-        import_directory(store, roster_directory())
+        import_directory_file(store, SANDBOX_CLINIC)
+        store.set_setting("name_bn", "শেফা ক্লিনিক")
+        store.set_setting("name_en", "Shefa Clinic")
     # Test bookings fill the diary; start every run with free slots.
     store.connection.execute("DELETE FROM appointments")
     store.connection.commit()

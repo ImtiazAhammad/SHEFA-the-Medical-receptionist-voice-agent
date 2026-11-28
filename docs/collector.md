@@ -121,7 +121,8 @@ line with the local voice (about 760 small files).
   answered by `VoicePipeline.handle_text` with the LLM on **vLLM** (`localhost:8001`, start it with
   `uv run python -c "from shefa.cli import _ensure_vllm; _ensure_vllm()"`; it runs on its own and
   survives collector restarts), spoken with the product voice. The agent books only in a sandbox
-  (`data/collector/live/agent-sandbox.db`, the collection's own made-up clinic, wiped at start);
+  (`data/collector/live/agent-sandbox-shefa.db`, the fictional শেফা ক্লিনিক of
+  `configs/clinic.shefa.yaml`, bookings wiped at start);
   `data/shefa.db` is never opened. Edge cases handled: nothing heard or a low-confidence guess
   (below 0.6: Whisper invents sentences from noise) -> "আবার বলবেন?", three times -> end; agent
   slow or down -> polite end; agent ends the call (booked, emergency, hand-over) -> end; 2 calls at

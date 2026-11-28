@@ -1,0 +1,671 @@
+# শেফা ক্লিনিক (Shefa Clinic): THE CLINIC AND ITS DOCTORS ARE FICTIONAL.
+# The clinic the live collector's agent talks about (collector/live.prepare_product). Names are
+# common Bangladeshi names chosen so no two doctors share a surname; any likeness to a real
+# doctor is chance. Titles, degrees, fees and rooms are realistic, not real. The clinic is open
+# Saturday to Thursday; each department has a doctor who is off on some of those days, so "who is
+# in today?" has a real answer. 'conditions' describe the department and are the same for each
+# of its doctors: the model reads them to tell a caller where to go.
+departments:
+- name: Medicine
+  name_bn: মেডিসিন
+  doctors:
+  - name: Mahbubur Rahman
+    name_bn: মাহবুবুর রহমান
+    qualification: MBBS, FCPS (Medicine), MD
+    visit_fee: 1200
+    profile:
+      designation: Professor
+      gender: male
+      room: Room 101
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - fever
+        - cough and cold
+        - diabetes
+        - high blood pressure
+        - weakness
+        - stomach upset
+        - burning urination
+        bn:
+        - জ্বর
+        - সর্দি কাশি
+        - ডায়াবেটিস
+        - উচ্চ রক্তচাপ
+        - দুর্বলতা
+        - পেটের সমস্যা
+        - প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Nasrin Akter
+    name_bn: নাসরিন আক্তার
+    qualification: MBBS, FCPS (Medicine)
+    visit_fee: 700
+    profile:
+      designation: Consultant
+      gender: female
+      room: Room 102
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - fever
+        - cough and cold
+        - diabetes
+        - high blood pressure
+        - weakness
+        - stomach upset
+        - burning urination
+        bn:
+        - জ্বর
+        - সর্দি কাশি
+        - ডায়াবেটিস
+        - উচ্চ রক্তচাপ
+        - দুর্বলতা
+        - পেটের সমস্যা
+        - প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days: &id001
+      - Sat
+      - Sun
+      - Mon
+      - Tue
+      - Wed
+      - Thu
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+  - name: Tanvir Chowdhury
+    name_bn: তানভীর চৌধুরী
+    qualification: MBBS, MD (Internal Medicine)
+    visit_fee: 900
+    profile:
+      designation: Assistant Professor
+      gender: male
+      room: Room 103
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - fever
+        - cough and cold
+        - diabetes
+        - high blood pressure
+        - weakness
+        - stomach upset
+        - burning urination
+        bn:
+        - জ্বর
+        - সর্দি কাশি
+        - ডায়াবেটিস
+        - উচ্চ রক্তচাপ
+        - দুর্বলতা
+        - পেটের সমস্যা
+        - প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days:
+      - Sun
+      - Tue
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+- name: Urology
+  name_bn: ইউরোলজি
+  doctors:
+  - name: Shahidul Molla
+    name_bn: শহিদুল মোল্লা
+    qualification: MBBS, MS (Urology)
+    visit_fee: 1500
+    profile:
+      designation: Professor
+      gender: male
+      room: Room 201
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - burning urination
+        - frequent urination
+        - kidney stone
+        - blood in urine
+        - prostate problems
+        bn:
+        - প্রস্রাবে জ্বালাপোড়া
+        - ঘন ঘন প্রস্রাব
+        - কিডনিতে পাথর
+        - প্রস্রাবে রক্ত
+        - প্রোস্টেটের সমস্যা
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+  - name: Pradip Saha
+    name_bn: প্রদীপ সাহা
+    qualification: MBBS, MS (Urology)
+    visit_fee: 1000
+    profile:
+      designation: Assistant Professor
+      gender: male
+      room: Room 202
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - burning urination
+        - frequent urination
+        - kidney stone
+        - blood in urine
+        - prostate problems
+        bn:
+        - প্রস্রাবে জ্বালাপোড়া
+        - ঘন ঘন প্রস্রাব
+        - কিডনিতে পাথর
+        - প্রস্রাবে রক্ত
+        - প্রোস্টেটের সমস্যা
+    schedule:
+    - days:
+      - Sun
+      - Tue
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Abul Bashar
+    name_bn: আবুল বাশার
+    qualification: MBBS, FCPS (Surgery), MS (Urology)
+    visit_fee: 800
+    profile:
+      designation: Consultant
+      gender: male
+      room: Room 203
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - burning urination
+        - frequent urination
+        - kidney stone
+        - blood in urine
+        - prostate problems
+        bn:
+        - প্রস্রাবে জ্বালাপোড়া
+        - ঘন ঘন প্রস্রাব
+        - কিডনিতে পাথর
+        - প্রস্রাবে রক্ত
+        - প্রোস্টেটের সমস্যা
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+- name: Obstetrics & Gynaecology
+  name_bn: গাইনি ও প্রসূতি
+  doctors:
+  - name: Farhana Yasmin
+    name_bn: ফারহানা ইয়াসমিন
+    qualification: MBBS, FCPS (Obs & Gynae)
+    visit_fee: 1200
+    profile:
+      designation: Associate Professor
+      gender: female
+      room: Room 301
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - pregnancy check-up
+        - irregular periods
+        - white discharge
+        - lower abdominal pain in women
+        - burning urination in women
+        bn:
+        - গর্ভকালীন চেকআপ
+        - অনিয়মিত মাসিক
+        - সাদা স্রাব
+        - মেয়েদের তলপেটে ব্যথা
+        - মেয়েদের প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days:
+      - Sat
+      - Sun
+      - Tue
+      - Wed
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Rokeya Begum
+    name_bn: রোকেয়া বেগম
+    qualification: MBBS, DGO
+    visit_fee: 700
+    profile:
+      designation: Consultant
+      gender: female
+      room: Room 302
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - pregnancy check-up
+        - irregular periods
+        - white discharge
+        - lower abdominal pain in women
+        - burning urination in women
+        bn:
+        - গর্ভকালীন চেকআপ
+        - অনিয়মিত মাসিক
+        - সাদা স্রাব
+        - মেয়েদের তলপেটে ব্যথা
+        - মেয়েদের প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days: *id001
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+  - name: Sharmin Sultana
+    name_bn: শারমিন সুলতানা
+    qualification: MBBS, MS (Obs & Gynae)
+    visit_fee: 900
+    profile:
+      designation: Assistant Professor
+      gender: female
+      room: Room 303
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - pregnancy check-up
+        - irregular periods
+        - white discharge
+        - lower abdominal pain in women
+        - burning urination in women
+        bn:
+        - গর্ভকালীন চেকআপ
+        - অনিয়মিত মাসিক
+        - সাদা স্রাব
+        - মেয়েদের তলপেটে ব্যথা
+        - মেয়েদের প্রস্রাবে জ্বালাপোড়া
+    schedule:
+    - days:
+      - Mon
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+- name: Paediatrics
+  name_bn: শিশু
+  doctors:
+  - name: Kamrul Hasan
+    name_bn: কামরুল হাসান
+    qualification: MBBS, FCPS (Paediatrics)
+    visit_fee: 1200
+    profile:
+      designation: Professor
+      gender: male
+      room: Room 401
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - child's fever
+        - child's cough
+        - vaccination
+        - child not eating
+        - newborn check-up
+        bn:
+        - বাচ্চার জ্বর
+        - বাচ্চার কাশি
+        - টিকা
+        - বাচ্চা খেতে চায় না
+        - নবজাতকের চেকআপ
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Nusrat Jahan
+    name_bn: নুসরাত জাহান
+    qualification: MBBS, DCH
+    visit_fee: 700
+    profile:
+      designation: Consultant
+      gender: female
+      room: Room 402
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - child's fever
+        - child's cough
+        - vaccination
+        - child not eating
+        - newborn check-up
+        bn:
+        - বাচ্চার জ্বর
+        - বাচ্চার কাশি
+        - টিকা
+        - বাচ্চা খেতে চায় না
+        - নবজাতকের চেকআপ
+    schedule:
+    - days:
+      - Sat
+      - Sun
+      - Tue
+      - Thu
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+- name: Cardiology
+  name_bn: হৃদরোগ
+  doctors:
+  - name: Mizanur Talukder
+    name_bn: মিজানুর তালুকদার
+    qualification: MBBS, MD (Cardiology)
+    visit_fee: 1500
+    profile:
+      designation: Associate Professor
+      gender: male
+      room: Room 501
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - palpitations
+        - high blood pressure
+        - heart check-up
+        - breathlessness on walking
+        - follow-up after a heart problem
+        bn:
+        - বুক ধড়ফড়
+        - উচ্চ রক্তচাপ
+        - হার্ট চেকআপ
+        - হাঁটলে শ্বাসকষ্ট
+        - হৃদরোগের পর ফলো-আপ
+    schedule:
+    - days:
+      - Sun
+      - Tue
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Ashraful Alam
+    name_bn: আশরাফুল আলম
+    qualification: MBBS, FCPS (Medicine), MD (Cardiology)
+    visit_fee: 1000
+    profile:
+      designation: Consultant
+      gender: male
+      room: Room 502
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - palpitations
+        - high blood pressure
+        - heart check-up
+        - breathlessness on walking
+        - follow-up after a heart problem
+        bn:
+        - বুক ধড়ফড়
+        - উচ্চ রক্তচাপ
+        - হার্ট চেকআপ
+        - হাঁটলে শ্বাসকষ্ট
+        - হৃদরোগের পর ফলো-আপ
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+- name: Orthopaedics
+  name_bn: অর্থোপেডিক্স
+  doctors:
+  - name: Rafiqul Islam
+    name_bn: রফিকুল ইসলাম
+    qualification: MBBS, MS (Orthopaedics)
+    visit_fee: 1500
+    profile:
+      designation: Professor
+      gender: male
+      room: Room 601
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - back pain
+        - knee pain
+        - joint pain
+        - fracture follow-up
+        - neck pain
+        bn:
+        - কোমর ব্যথা
+        - হাঁটু ব্যথা
+        - জয়েন্টে ব্যথা
+        - হাড় ভাঙার পর ফলো-আপ
+        - ঘাড় ব্যথা
+    schedule:
+    - days:
+      - Sat
+      - Tue
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Imran Hossain
+    name_bn: ইমরান হোসেন
+    qualification: MBBS, D-Ortho, MS (Orthopaedics)
+    visit_fee: 900
+    profile:
+      designation: Assistant Professor
+      gender: male
+      room: Room 602
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - back pain
+        - knee pain
+        - joint pain
+        - fracture follow-up
+        - neck pain
+        bn:
+        - কোমর ব্যথা
+        - হাঁটু ব্যথা
+        - জয়েন্টে ব্যথা
+        - হাড় ভাঙার পর ফলো-আপ
+        - ঘাড় ব্যথা
+    schedule:
+    - days:
+      - Sun
+      - Mon
+      - Wed
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+- name: ENT
+  name_bn: নাক কান গলা
+  doctors:
+  - name: Jahangir Kabir
+    name_bn: জাহাঙ্গীর কবির
+    qualification: MBBS, FCPS (ENT)
+    visit_fee: 1000
+    profile:
+      designation: Associate Professor
+      gender: male
+      room: Room 701
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - ear pain
+        - blocked nose
+        - sore throat
+        - hearing problems
+        - tonsils
+        bn:
+        - কানে ব্যথা
+        - নাক বন্ধ
+        - গলা ব্যথা
+        - কানে কম শোনা
+        - টনসিল
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
+  - name: Sabina Parvin
+    name_bn: সাবিনা পারভীন
+    qualification: MBBS, DLO
+    visit_fee: 600
+    profile:
+      designation: Consultant
+      gender: female
+      room: Room 702
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - ear pain
+        - blocked nose
+        - sore throat
+        - hearing problems
+        - tonsils
+        bn:
+        - কানে ব্যথা
+        - নাক বন্ধ
+        - গলা ব্যথা
+        - কানে কম শোনা
+        - টনসিল
+    schedule:
+    - days:
+      - Sun
+      - Tue
+      - Thu
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+- name: Dermatology
+  name_bn: চর্মরোগ
+  doctors:
+  - name: Tahmina Ferdous
+    name_bn: তাহমিনা ফেরদৌস
+    qualification: MBBS, DDV, FCPS (Dermatology)
+    visit_fee: 1000
+    profile:
+      designation: Assistant Professor
+      gender: female
+      room: Room 801
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - skin rash
+        - itching
+        - acne
+        - hair fall
+        - fungal infection of the skin
+        bn:
+        - চামড়ায় র‍্যাশ
+        - চুলকানি
+        - ব্রণ
+        - চুল পড়া
+        - চর্মে ছত্রাক
+    schedule:
+    - days:
+      - Sat
+      - Mon
+      - Wed
+      start: '17:00'
+      end: '21:00'
+      slot_minutes: 15
+    leave: []
+  - name: Arif Mahmud
+    name_bn: আরিফ মাহমুদ
+    qualification: MBBS, DDV
+    visit_fee: 700
+    profile:
+      designation: Consultant
+      gender: male
+      room: Room 802
+      languages:
+      - bn
+      - en
+      conditions:
+        en:
+        - skin rash
+        - itching
+        - acne
+        - hair fall
+        - fungal infection of the skin
+        bn:
+        - চামড়ায় র‍্যাশ
+        - চুলকানি
+        - ব্রণ
+        - চুল পড়া
+        - চর্মে ছত্রাক
+    schedule:
+    - days:
+      - Sun
+      - Tue
+      - Thu
+      start: '10:00'
+      end: '13:00'
+      slot_minutes: 15
+    leave: []
