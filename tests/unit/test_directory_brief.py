@@ -113,3 +113,17 @@ def test_an_identified_caller_is_never_asked_for_a_number():
     tools = get_tool_definitions()
     assert "never call verify_patient" in extractor_system_prompt(tools, identified=True)
     assert "never call verify_patient" not in extractor_system_prompt(tools)
+
+
+def test_a_department_whose_doctors_see_the_same_problems_says_them_once(tmp_path):
+    from shefa.clinic.brief import directory_brief
+    from shefa.clinic.store import ClinicStore
+
+    store = ClinicStore(tmp_path / "s.db")
+    uro = store.add_department("Urology", "ইউরোলজি")
+    sees = {"bn": ["প্রস্রাবে জ্বালাপোড়া", "কিডনিতে পাথর"], "en": ["burning urination"]}
+    for name in ("Molla", "Saha"):
+        store.add_doctor(name, uro, name_bn=name, profile={"conditions": sees})
+    text = directory_brief(store, "bn")
+    assert text.count("প্রস্রাবে জ্বালাপোড়া") == 1
+    assert text.splitlines()[-1] == "Urology / ইউরোলজি sees: প্রস্রাবে জ্বালাপোড়া, কিডনিতে পাথর"

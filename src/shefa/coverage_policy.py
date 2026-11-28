@@ -44,6 +44,8 @@ MUST_BE_FULLY_COVERED: frozenset[str] = frozenset(
         "shefa/auth.py",
         "shefa/bangla.py",
         "shefa/bench.py",
+        "shefa/brain/greeting.py",
+        "shefa/collector/engine_gate.py",
         "shefa/cli.py",
         "shefa/clinic/default.py",
         "shefa/clinic/loader.py",

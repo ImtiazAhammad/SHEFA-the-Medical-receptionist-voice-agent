@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import math
-
 from shefa.brain import prompt
 from shefa.brain.config import defaults
 from shefa.brain.knowledge import Entry
@@ -27,13 +25,12 @@ def _hit(i: int, bn: str = "বাংলা তথ্য", en: str = "english fa
 
 def _history(n: int, size: int = 10) -> list[dict[str, str]]:
     return [
-        {"role": "user" if i % 2 == 0 else "assistant", "content": f"turn{i} " + "x" * size}
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"turn{i} " + "অ" * size}
         for i in range(n)
     ]
 
 
-def _tokens(messages: list[dict[str, str]]) -> int:
-    return sum(math.ceil(len(m["content"]) / 2) for m in messages)
+_tokens = prompt._tokens
 
 
 def _system(messages: list[dict[str, str]]) -> str:
@@ -203,11 +200,12 @@ def test_over_budget_without_directory_for_drops_directory(monkeypatch) -> None:
 
 
 def test_over_budget_trims_hits_to_two_last(monkeypatch) -> None:
-    monkeypatch.setattr(settings.brain, "prompt_budget_tokens", 400)
+    # Two hits of 300 Bangla letters are about 430 tokens: the budget holds two, never three.
+    monkeypatch.setattr(settings.brain, "prompt_budget_tokens", 520)
     hits = [_hit(i, bn="ক" * 300) for i in range(4)]
     messages = compose(CallState(), CONFIG, hits, "", _history(4))
     text = _system(messages)
-    assert _tokens(messages) <= 400
+    assert _tokens(messages) <= 520
     assert "[kb:0]" in text
     assert "[kb:1]" in text
     assert "[kb:2]" not in text
@@ -233,12 +231,12 @@ def test_directory_for_that_overshoots_is_shrunk_again_then_dropped(monkeypatch)
 
     def stubborn(max_chars: int) -> str:
         calls.append(max_chars)
-        return "Z" * (max_chars + 400) if len(calls) < 3 else ""
+        return "অ" * (max_chars + 400) if len(calls) < 3 else ""
 
-    messages = compose(CallState(), CONFIG, [], "Z" * 5000, [], directory_for=stubborn)
+    messages = compose(CallState(), CONFIG, [], "অ" * 5000, [], directory_for=stubborn)
     assert len(calls) == 3
     assert calls[1] < calls[0]
-    assert "ZZZZ" not in _system(messages)
+    assert "অঅঅঅ" not in _system(messages)
     assert _tokens(messages) <= 500
 
 
@@ -276,3 +274,10 @@ def test_the_conduct_prompt_names_no_tool():
     conduct = defaults()["prompt.conduct"]
     assert "hand_over" not in conduct and "TOOL" not in conduct
     assert "999" in conduct  # an emergency still gets the number, in words the caller hears
+
+
+def test_the_token_estimate_counts_bangla_denser_than_english() -> None:
+    bangla = [{"role": "user", "content": "অ" * 140}]
+    english = [{"role": "user", "content": "a" * 300}]
+    assert _tokens(bangla) == 100
+    assert _tokens(english) == 100

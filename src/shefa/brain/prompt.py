@@ -13,6 +13,7 @@ the hits give way, in that order, when the budget is short.
 from __future__ import annotations
 
 import math
+import re
 from typing import TYPE_CHECKING, Any
 
 from shefa.bangla import WEEKDAYS_BN
@@ -70,9 +71,24 @@ MIN_HITS = 2
 _SEP = "\n\n"
 
 
+_BANGLA = re.compile("[\u0980-\u09ff]")
+# Measured with gemma2's own tokenizer on 3000 Bangla lines and these prompts: Bangla runs about
+# 1.4 characters a token, English and digits about 3. Over the whole set this slightly
+# overestimates, so a prompt that fits here fits the server's context.
+_BANGLA_CHARS_PER_TOKEN = 1.4
+_OTHER_CHARS_PER_TOKEN = 3.0
+
+
 def _tokens(messages: list[dict[str, str]]) -> int:
-    """Conservative estimate: Bangla runs close to one token per two characters."""
-    return sum(math.ceil(len(m["content"]) / 2) for m in messages)
+    """An estimate of the prompt's tokens that errs on the high side."""
+    total = 0
+    for message in messages:
+        text = message["content"]
+        bangla = len(_BANGLA.findall(text))
+        total += math.ceil(
+            bangla / _BANGLA_CHARS_PER_TOKEN + (len(text) - bangla) / _OTHER_CHARS_PER_TOKEN
+        )
+    return total
 
 
 def _facts(hits: list[Hit], language: str) -> str:
@@ -189,7 +205,8 @@ def _fit_directory(
     if directory_for is None:
         return ""
     room = budget - _tokens(build(""))
-    max_chars = room * 2 - len(_SEP) - 2
+    # Sized as if all Bangla, the densest script, so the first try is the likeliest to fit.
+    max_chars = int(room * _BANGLA_CHARS_PER_TOKEN) - len(_SEP) - 2
     while max_chars > 0:
         block = directory_for(max_chars)
         if not block:

@@ -17,9 +17,6 @@ departments:
       designation: Professor
       gender: male
       room: Room 101
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - fever
@@ -54,9 +51,6 @@ departments:
       designation: Consultant
       gender: female
       room: Room 102
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - fever
@@ -94,9 +88,6 @@ departments:
       designation: Assistant Professor
       gender: male
       room: Room 103
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - fever
@@ -134,9 +125,6 @@ departments:
       designation: Professor
       gender: male
       room: Room 201
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - burning urination
@@ -167,9 +155,6 @@ departments:
       designation: Assistant Professor
       gender: male
       room: Room 202
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - burning urination
@@ -199,9 +184,6 @@ departments:
       designation: Consultant
       gender: male
       room: Room 203
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - burning urination
@@ -235,9 +217,6 @@ departments:
       designation: Associate Professor
       gender: female
       room: Room 301
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - pregnancy check-up
@@ -269,9 +248,6 @@ departments:
       designation: Consultant
       gender: female
       room: Room 302
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - pregnancy check-up
@@ -299,9 +275,6 @@ departments:
       designation: Assistant Professor
       gender: female
       room: Room 303
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - pregnancy check-up
@@ -334,9 +307,6 @@ departments:
       designation: Professor
       gender: male
       room: Room 401
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - child's fever
@@ -367,9 +337,6 @@ departments:
       designation: Consultant
       gender: female
       room: Room 402
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - child's fever
@@ -404,9 +371,6 @@ departments:
       designation: Associate Professor
       gender: male
       room: Room 501
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - palpitations
@@ -437,9 +401,6 @@ departments:
       designation: Consultant
       gender: male
       room: Room 502
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - palpitations
@@ -473,9 +434,6 @@ departments:
       designation: Professor
       gender: male
       room: Room 601
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - back pain
@@ -505,9 +463,6 @@ departments:
       designation: Assistant Professor
       gender: male
       room: Room 602
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - back pain
@@ -542,9 +497,6 @@ departments:
       designation: Associate Professor
       gender: male
       room: Room 701
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - ear pain
@@ -575,9 +527,6 @@ departments:
       designation: Consultant
       gender: female
       room: Room 702
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - ear pain
@@ -611,9 +560,6 @@ departments:
       designation: Assistant Professor
       gender: female
       room: Room 801
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - skin rash
@@ -644,9 +590,6 @@ departments:
       designation: Consultant
       gender: male
       room: Room 802
-      languages:
-      - bn
-      - en
       conditions:
         en:
         - skin rash

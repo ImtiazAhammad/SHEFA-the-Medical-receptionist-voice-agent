@@ -99,6 +99,14 @@ def register(sub: argparse._SubParsersAction) -> None:
 
     c.add_parser("doctor", help="check the setup")
 
+    c.add_parser(
+        "safety",
+        help="run the safety suite the brain must pass on live calls; stamps this commit on a pass",
+    )
+    engine = c.add_parser("engine", help="which engine live calls use: agent (the brain) or guided")
+    engine.add_argument("engine", choices=["agent", "guided"])
+    engine.add_argument("--ack", default="", help="'safety-bars-passed': required for agent")
+
 
 def _config(args: argparse.Namespace) -> CollectorConfig:
     return load_config(args.config)
@@ -117,9 +125,26 @@ def run(args: argparse.Namespace) -> int:
         return asyncio.run(_build_prompts(config, args.seed, not args.no_audio))
     if command == "doctor":
         return _doctor(config)
+    if command in ("safety", "engine"):
+        return _engine_gate(config, args)
     from shefa.collector import tools
 
     return tools.run(command, config, args)
+
+
+def _engine_gate(config: CollectorConfig, args: argparse.Namespace) -> int:
+    from shefa.collector import engine_gate as G
+
+    if args.collect_command == "safety":
+        code = G.run_safety(config.data_dir)
+        print("Safety suite passed: this commit is stamped." if code == 0 else "Safety suite FAILED.")
+        return 0 if code == 0 else 1
+    try:
+        print(G.set_engine(config.data_dir, args.engine, ack=args.ack))
+    except G.GateError as error:
+        print(str(error), file=sys.stderr)
+        return 2
+    return 0
 
 
 def _staff(config: CollectorConfig, args: argparse.Namespace) -> int:
@@ -323,6 +348,9 @@ def _start_live(config: Any, ctx: Any, speech: Any) -> Any:
 
         sandbox = L.prepare_product(config.data_dir)  # BEFORE any product store is opened
         from shefa.config.settings import settings
+
+        settings.brain.history_turns = 2 * config.live_max_turns + 1
+        settings.brain.prompt_budget_tokens = config.live_prompt_budget_tokens
 
         engine = L.LiveEngine(
             ctx.store,

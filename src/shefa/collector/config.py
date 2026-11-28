@@ -101,6 +101,9 @@ class CollectorConfig(BaseModel):
     live_enabled: bool = True
     live_max_calls: int = 2  # at once; one GPU serves speech recognition, the LLM and drafts
     live_max_turns: int = 16
+    # The brain on a live call reads the whole call (both sides of every turn, and the greeting)
+    # and a prompt sized for the model server's 4096-token context less a 512-token reply.
+    live_prompt_budget_tokens: int = 3300
     live_max_seconds: int = 420
     live_idle_s: int = 180  # a call nobody touched for this long is ended (closed tab, no signal)
     live_max_misses: int = 3

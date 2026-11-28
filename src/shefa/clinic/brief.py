@@ -69,6 +69,11 @@ def leave_note(store: ClinicStore, doctor_id: int, today: date) -> str:
     return ""
 
 
+def _sees(doctor: dict[str, Any], language: str) -> list[str]:
+    conditions = (doctor.get("profile") or {}).get("conditions") or {}
+    return list(conditions.get(language) or conditions.get("en") or [])
+
+
 def _doctor_line(
     store: ClinicStore,
     doctor: dict[str, Any],
@@ -76,6 +81,7 @@ def _doctor_line(
     *,
     full: bool,
     today: date | None = None,
+    shared_sees: bool = False,
 ) -> str:
     profile = doctor.get("profile") or {}
     name = f"Dr {doctor['name_en']}"
@@ -96,10 +102,8 @@ def _doctor_line(
     if today is not None and (away := leave_note(store, doctor["id"], today)):
         facts.append(away)
     if full:
-        sees = (profile.get("conditions") or {}).get(language) or (
-            profile.get("conditions") or {}
-        ).get("en")
-        if sees:
+        sees = _sees(doctor, language)
+        if sees and not shared_sees:
             facts.append("sees: " + ", ".join(sees))
         if fees := _fees(profile, doctor.get("visit_fee")):
             facts.append("fee: " + fees)
@@ -137,9 +141,16 @@ def directory_brief(
             if department.get("name_bn"):
                 title += f" / {department['name_bn']}"
             lines.append(title)
+            # A department whose doctors all see the same problems says them once, after its
+            # doctors (a title line must stay short: it is how the check finds departments).
+            first = _sees(members[0], language)
+            shared = full and bool(first) and all(_sees(d, language) == first for d in members)
             lines.extend(
-                _doctor_line(store, d, language, full=full, today=today) for d in members
+                _doctor_line(store, d, language, full=full, today=today, shared_sees=shared)
+                for d in members
             )
+            if shared:
+                lines.append(f"{title} sees: {', '.join(first)}")
         text = "\n".join(lines)
         if len(text) <= max_chars:
             return text
