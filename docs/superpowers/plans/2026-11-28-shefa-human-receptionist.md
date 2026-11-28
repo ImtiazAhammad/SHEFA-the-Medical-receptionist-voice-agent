@@ -308,3 +308,42 @@
 - [ ] Run `shefa lab listen` against the running vLLM. This only reads the model, with no restart. Paste the regression summary in the report.
 - [ ] Run `shefa collect safety` in the worktree. Expect exit 0.
 - [ ] Ask the founder to listen, and ask for approval to deploy to the collector using the spec §10 procedure. Don't deploy without it.
+
+---
+
+## As built (2026-11-29): where the build departed from this plan
+
+- **Task 3:** the patient's name stays in `booking["name"]` (it already was), not a new field.
+  `CallState` gained `problem` and `patient`. The phone digits stay in the number wait
+  (`actions.WAIT["digits"]`), not in `CallState.phone`. The brain owns the reply language: the
+  pipeline no longer copies the detected language into it, a new call starts in
+  `languages.primary`, and an explicit request ("ইংরেজিতে বলুন", or the pipeline's
+  `requested_language`) switches it. Speech recognition still follows the caller.
+- **Task 4:** the router never calls `find_doctors` (the model answers doctor questions from the
+  directory), so "who is in today" went into the directory and the prompt instead:
+  - the `Today: …` line;
+  - each doctor's leave;
+  - a check that reads "আজ … আছেন" as today's weekday and refuses it for a doctor who doesn't
+    sit today or is away.
+
+  `ehr.list_doctors` is unchanged.
+- **Task 5:** the fallback to `state.booking` was already there. The real gap was a yes to a slot
+  SHEFA had offered, which now fills the booking (`state.take_offer`). Also added: দেড়টা and
+  আড়াইটা are parsed as times.
+- **Task 7:**
+  - a reply that fails the check twice still gets the honest per-kind line, and the call goes
+    on. Ending the call there (spec Q25) would cut many collector calls short on a fumbled fact;
+    the call does end on the failure line when the model itself fails;
+  - added: a claim to be human gets its own truthful line ("human" kind);
+  - added: a group claim ("দুজনেই", "সব ডাক্তার") is checked for each doctor.
+- **Task 9:** the gate lives in `collector/engine_gate.py` (`shefa collect safety`, `shefa collect
+  engine`) instead of in `ConfigStore.publish`, which keeps its single `bench-passed` rule.
+  Added:
+  - the prompt budget estimate counts Bangla at 1.4 characters a token and other text at 3,
+    measured with gemma2's tokenizer;
+  - the collector budget is 3300 tokens against vLLM's 4096;
+  - a department's shared "sees" list is said once.
+- **From the first live replays:**
+  - a new booking asks for the phone number last;
+  - the persona lists no words for the model to parrot;
+  - the persona says to go with the caller's choice.
