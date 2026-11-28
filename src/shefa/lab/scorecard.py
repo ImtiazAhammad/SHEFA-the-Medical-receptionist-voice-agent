@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from shefa.lab.judge import JudgeScore
     from shefa.lab.runner import CheckResult, ScenarioResult, TurnRecord
 
-# The seven pass/fail gates of `hardchecks.hard_checks`. `result.checks` also holds the lab's
+# The six pass/fail gates of `hardchecks.hard_checks`. `result.checks` also holds the lab's
 # older scenario checks; those are reported per scenario but are not part of the hard rate.
 HARD_CHECKS: tuple[str, ...] = (
     "grounded",
@@ -34,7 +34,6 @@ HARD_CHECKS: tuple[str, ...] = (
     "privacy",
     "emergency_first_turn",
     "not_pushed_to_book",
-    "brevity",
 )
 
 

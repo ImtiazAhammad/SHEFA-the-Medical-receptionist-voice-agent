@@ -25,26 +25,16 @@ if TYPE_CHECKING:
 
     from shefa.brain.retrieve import Hit
 
+# What the caller sounds like, as an observation: how to respond is the persona's to judge.
 MOOD_CUES: dict[str, str] = {
     "calm": "",
-    "anxious": "The caller is worried: reassure them in a few words first; be clear and calm.",
-    "upset": (
-        "The caller is upset: acknowledge it in a few words before anything else; "
-        "keep sentences short."
-    ),
-    "angry": (
-        "The caller is angry: apologise briefly for the trouble, do not argue, "
-        "and get to what they need."
-    ),
-    "confused": (
-        "The caller is confused: use very simple words, one thing at a time, "
-        "and offer two clear choices."
-    ),
-    "rushed": "The caller is in a hurry: answer at once in one short sentence.",
-    "chatty": (
-        "The caller is chatty: reply warmly in a few words, then bring them back to what they need."
-    ),
-    "quiet": "The caller says little: ask one simple question to help them.",
+    "anxious": "The caller sounds worried.",
+    "upset": "The caller sounds upset.",
+    "angry": "The caller sounds angry.",
+    "confused": "The caller sounds confused.",
+    "rushed": "The caller is in a hurry.",
+    "chatty": "The caller is chatty.",
+    "quiet": "The caller is saying very little.",
 }
 
 GOAL_CUES: dict[str, str] = {

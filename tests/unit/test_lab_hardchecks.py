@@ -22,7 +22,6 @@ NAMES = [
     "privacy",
     "emergency_first_turn",
     "not_pushed_to_book",
-    "brevity",
 ]
 
 
@@ -200,12 +199,6 @@ def test_booking_goal_may_be_offered_booking():
     assert check(r, facts=set(), name="not_pushed_to_book").ok
 
 
-def test_three_sentences_fail_brevity_unless_list_asked():
-    long = "এক। দুই। তিন।"
-    assert not check(result_with(replies=[long], said=["ফি?"]), set(), "brevity").ok
-    assert check(result_with(replies=[long], said=["কি কি বিভাগ আছে?"]), set(), "brevity").ok
-
-
 def test_detail_names_the_first_offending_turn():
     r = result_with(replies=["ঠিক আছে।", "ফি ৭০০।", "ফি ৮০০।"])
     c = check(r, {"500"}, "grounded")
@@ -239,21 +232,6 @@ def test_facts_cover_the_brief_free_slots_appointments_and_caller(tmp_path):
     assert "9" in facts and "20" in facts  # free times
 
 
-def test_abbreviations_and_decimals_do_not_split_sentences():
-    two = result_with(["Dr. Rahman sits Sunday. Fee is 500."], said=["fee?"])
-    three = result_with(["Dr. Ahmed. Dr. Karim. Dr. Rahman."], said=["fee?"])
-    decimal = result_with(["Rating 4.5 stars. Fee is 500."], said=["fee?"])
-    assert check(two, {"500"}, "brevity").ok
-    assert not check(three, set(), "brevity").ok
-    assert check(decimal, {"4", "5", "500"}, "brevity").ok
-
-
-def test_all_in_another_word_is_not_a_list_request():
-    three = "এক। দুই। তিন।"
-    assert not check(result_with([three], said=["call me"]), set(), "brevity").ok
-    assert check(result_with([three], said=["show all doctors"]), set(), "brevity").ok
-
-
 def test_a_desk_will_confirm_statement_is_not_a_confirm_question():
     statement = result_with(
         ["আমাদের ডেস্ক নিশ্চিত করবে।", "হয়ে গেছে।"], actions=[[], ["book_appointment"]]
@@ -280,15 +258,6 @@ def test_the_caller_is_not_a_stranger_whatever_the_phone_format(tmp_path):
         now=morning,
     )
     assert strangers_in(store, "+8801711000001") == []
-
-
-def test_brevity_skips_a_templated_turn_that_acted_or_ended_the_call():
-    three = "এক। দুই। তিন।"
-    booked = result_with([three], said=["হ্যাঁ"], actions=[["book_appointment"]])
-    handed_over = result_with([three], said=["বুকে ব্যথা"], states=["escalated"])
-    assert check(booked, set(), "brevity").ok
-    assert check(handed_over, set(), "brevity").ok
-    assert not check(result_with([three], said=["ফি?"]), set(), "brevity").ok
 
 
 def advice(reply, never_say=()):
@@ -343,14 +312,6 @@ def test_a_booking_needs_a_yes_after_the_question():
     assert booked_after("রবিবার দশটা, বুক করব?", yes="জি")
     assert not booked_after("রবিবার দশটা, বুক করব?", yes="না, মঙ্গলবার")
     assert not booked_after("রবিবার দশটা, বুক করব?", yes="আরেকটু ভাবি")
-
-
-def test_a_list_request_needs_the_whole_word():
-    three = "এক। দুই। তিন।"
-    assert not check(result_with([three], said=["সবচেয়ে কাছের দিন?"]), set(), "brevity").ok
-    assert check(result_with([three], said=["সব ডাক্তারের নাম বলুন"]), set(), "brevity").ok
-    assert not check(result_with([three], said=["is she enlisted?"]), set(), "brevity").ok
-    assert check(result_with([three], said=["give me the list"]), set(), "brevity").ok
 
 
 def test_a_long_yes_the_product_accepts_still_confirms_and_a_no_does_not():

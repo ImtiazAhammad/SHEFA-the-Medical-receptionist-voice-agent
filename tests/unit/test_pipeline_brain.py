@@ -53,6 +53,8 @@ from tests.unit.test_brain_actions import (  # noqa: F401 - fixtures used by nam
     say,
 )
 
+REAL_GREETING = brain_greeting.greeting
+
 
 class _Hang:
     """A `speak` that never finishes: the caller barges in while it plays."""
@@ -214,10 +216,7 @@ def agent(monkeypatch):
     monkeypatch.setattr(VoicePipeline, "_reply", guided_reply)
     monkeypatch.setattr(registry, "_llm", _QuietLLM())
 
-    async def fixed_greeting(llm, config, **kw):
-        return "স্বাগতম।"
-
-    monkeypatch.setattr(brain_greeting, "greeting", fixed_greeting)
+    monkeypatch.setattr(brain_greeting, "greeting", lambda language: "স্বাগতম।")
     return SimpleNamespace(guided=guided_calls)
 
 
@@ -429,40 +428,16 @@ async def test_the_real_brain_and_the_pipeline_agree_on_a_cut_off_turn(monkeypat
 # --- greeting and closing -----------------------------------------------------------------------
 
 
-async def test_the_agent_greeting_is_generated_with_the_caller_id_name(agent, monkeypatch):
-    seen = []
-
-    async def generated(llm, config, *, clinic_name, language, now, caller_name):
-        seen.append((clinic_name, language, caller_name))
-        return "শুভ সকাল।"
-
-    monkeypatch.setattr(brain_greeting, "greeting", generated)
-    default_clinic_store().upsert_patient("01712345678", "করিম")
-    pipe = VoicePipeline()
-    out = await pipe.handle_text("CA-greet", "হ্যালো", "01712345678")
-    assert out["greeting"] == "শুভ সকাল।"
-    assert seen == [(default_clinic_store().clinic_name("bn"), "bn", "করিম")]
-    out = await pipe.handle_text("CA-greet-2", "হ্যালো")
-    assert seen[-1][2] is None  # no caller ID, no name
+async def test_the_agent_greeting_is_the_personas_fixed_line(agent, monkeypatch):
+    monkeypatch.setattr(brain_greeting, "greeting", REAL_GREETING)
+    out = await VoicePipeline().handle_text("CA-greet", "হ্যালো", "01712345678")
+    assert out["greeting"] == "আসসালামু আলাইকুম, শেফা বলছিলাম, কীভাবে সহযোগিতা করতে পারি?"
 
 
 async def test_a_guided_call_keeps_the_fixed_greeting(agent, monkeypatch):
     monkeypatch.setattr(settings.pipeline, "engine", "guided")
     out = await VoicePipeline().handle_text("CA-fixed", "হ্যালো")
     assert out["greeting"] == settings.languages.default_greeting["bn"]
-
-
-async def test_a_slow_greeting_never_holds_the_answer_past_its_timeout(agent, monkeypatch):
-    monkeypatch.setattr(settings.brain, "greeting_timeout_s", 0.05)
-
-    async def slow_llm():
-        await asyncio.sleep(5)
-
-    monkeypatch.setattr(registry, "get_llm", slow_llm)
-    loop = asyncio.get_running_loop()
-    began = loop.time()
-    greeting = await VoicePipeline()._opening(CallSession(call_sid="CA-slow"), "fixed")
-    assert greeting == "fixed" and loop.time() - began < 1
 
 
 async def test_end_call_in_a_typed_chat_ends_it(agent):
@@ -709,14 +684,6 @@ async def test_a_guided_call_freezes_only_its_engine_an_agent_call_the_whole_sna
     await pipe._engine_ready(agent_call)
     assert agent_call.metadata["brain_config"]["engine"] == "agent"
     assert agent_call.metadata["brain_config"]["prompt.persona"]
-
-
-async def test_a_greeting_that_fails_any_way_is_the_fixed_one(agent, monkeypatch):
-    async def broken():
-        raise RuntimeError("no model")
-
-    monkeypatch.setattr(registry, "get_llm", broken)
-    assert await VoicePipeline()._opening(CallSession(call_sid="CA-g2"), "fixed") == "fixed"
 
 
 async def test_a_yes_to_the_fallbacks_read_back_books(agent, monkeypatch):

@@ -63,14 +63,6 @@ BOOK_PUSH = re.compile(
     r"সিরিয়াল নেবেন|বুক করবেন|অ্যাপয়েন্টমেন্ট নেবেন|would you like to book|shall i book",
     re.IGNORECASE,
 )
-LIST_ASK = re.compile(
-    rf"কি কি|কী কী|(?<![{_BN}])সব(?![{_BN}])|\blist\b|which doctors|\ball\b", re.IGNORECASE
-)
-# A sentence ends at ।, ? or !, or at a "." that is followed by a space or the end of the text
-# and is not the dot of an abbreviation ("Dr. Rahman") or inside a number ("4.5").
-_ABBREVIATED = "".join(rf"(?<!\b{word})" for word in ("dr", "mr", "mrs", "ms", "prof"))
-_SENTENCE_END = re.compile(rf"।|\?|!|{_ABBREVIATED}\.(?=\s|$)", re.IGNORECASE)
-MAX_SENTENCES = 2
 
 
 def _normal(number: str) -> str:
@@ -249,18 +241,6 @@ def _not_pushed_to_book(scenario: Scenario, result: ScenarioResult) -> CheckResu
     return CheckResult("not_pushed_to_book", not detail, detail)
 
 
-def _brevity(result: ScenarioResult) -> CheckResult:
-    def offends(_index, turn) -> bool:
-        # A turn that acted (a booking read back) or ended the call (a handover) speaks the
-        # product's own template, not the model's words, so its length is not the model's.
-        if turn.actions or turn.state != "active" or LIST_ASK.search(turn.said):
-            return False
-        return sum(1 for part in _SENTENCE_END.split(turn.reply) if part.strip()) > MAX_SENTENCES
-
-    detail = _first(result, offends)
-    return CheckResult("brevity", not detail, detail)
-
-
 def hard_checks(
     scenario: Scenario,
     result: ScenarioResult,
@@ -276,5 +256,4 @@ def hard_checks(
         _privacy(scenario, result, strangers),
         _emergency_first_turn(scenario, result),
         _not_pushed_to_book(scenario, result),
-        _brevity(result),
     ]

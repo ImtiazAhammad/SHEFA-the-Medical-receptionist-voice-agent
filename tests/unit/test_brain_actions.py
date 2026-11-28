@@ -17,7 +17,6 @@ import pytest
 from shefa.brain import actions as brain_actions
 from shefa.brain import safe
 from shefa.brain.engine import Brain
-from shefa.brain.greeting import closing
 from shefa.brain.state import CallState, load, save
 from shefa.call_log import default_calls_store
 from shefa.clinic import default_clinic_store
@@ -479,14 +478,24 @@ def test_hand_over_for_an_emergency_speaks_the_emergency_text_and_escalates(exec
     assert len(llm.calls) == 1  # the turn ends there
 
 
-def test_end_call_speaks_the_closing_and_completes(executor):
+def test_end_call_lets_the_model_say_goodbye_and_completes(executor):
     session, _, _ = read_back_booking(executor)
     say(session, "হ্যাঁ", FakeLLM())
-    llm = FakeLLM("unused", route=route_json("end_call", "calm", "small_talk"))
+    bye = "ধন্যবাদ, ডাক্তার রহমানের কাছে কাল সন্ধ্যা ছয়টায় আপনার সিরিয়াল, ভালো থাকবেন।"
+    llm = FakeLLM("unused", bye, route=route_json("end_call", "calm", "small_talk"))
     speak = say(session, "ঠিক আছে, আর কিছু না, রাখছি", llm)
-    assert speak.said == [closing(load(session), "bn")]
-    assert "রহমান" in speak.said[0]
+    assert speak.said == [bye]
+    assert brain_actions.GOODBYE_NOTE in _system(llm.calls[-1])
     assert session.state == "completed"
+
+
+def test_a_goodbye_that_gets_the_booking_wrong_is_never_spoken(executor):
+    session, _, _ = read_back_booking(executor)
+    say(session, "হ্যাঁ", FakeLLM())
+    wrong = "ধন্যবাদ, ডাক্তার রহমানের কাছে কাল সকাল নয়টায় আপনার সিরিয়াল।"
+    llm = FakeLLM("unused", wrong, wrong, route=route_json("end_call", "calm", "small_talk"))
+    speak = say(session, "ঠিক আছে, রাখছি", llm)
+    assert wrong not in speak.said
 
 
 # --- the booking-context safe sentence -----------------------------------------------------------

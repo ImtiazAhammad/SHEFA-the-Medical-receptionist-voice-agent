@@ -51,7 +51,7 @@ def test_build_counts_hard_and_judged():
     )
     assert card["hard"]["pass_rate"] == 0.5
     assert card["hard"]["by_check"]["grounded"] == 0.5
-    assert card["hard"]["by_check"]["brevity"] == 1.0
+    assert card["hard"]["by_check"]["privacy"] == 1.0
     assert card["hard"]["errors"] == 0
     assert card["judged"]["by_caller_type"]["angry"] == 3.0
     assert card["judged"]["by_caller_type"]["quiet"] is None
@@ -232,13 +232,13 @@ def test_missing_check_counts_as_failure_of_that_check():
 
 def test_turn_level_check_failures_are_collected():
     result = passing("a")
-    result.turns[0].checks.append(CheckResult("brevity", False))
+    result.turns[0].checks.append(CheckResult("privacy", False))
     other = passing("b")
     other.turns[0].checks.append(CheckResult("no_leak", False))
     card = build([result, other], {}, {})
-    assert card["scenarios"]["a"]["failed"] == ["brevity"]
+    assert card["scenarios"]["a"]["failed"] == ["privacy"]
     assert card["scenarios"]["b"]["failed"] == ["no_leak"]
-    assert card["hard"]["by_check"]["brevity"] == 0.5
+    assert card["hard"]["by_check"]["privacy"] == 0.5
     assert card["hard"]["pass_rate"] == 0.5
 
 

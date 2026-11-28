@@ -54,7 +54,6 @@ Speak = Callable[[str], Awaitable[None]]
 
 logger = logging.getLogger(__name__)
 
-MAX_SENTENCES = 2
 TOOL_CORRECTION = (
     "Your last reply held a tool line or JSON, which the caller cannot hear. "
     "Answer in plain spoken words only."
@@ -766,7 +765,7 @@ class Brain:
         stops the stream with nothing of it spoken. Without a routing (a tool's own reply, the
         tool already known) nothing waits."""
         out = _Attempt()
-        limit = None if state.asked_list else MAX_SENTENCES
+        limit = None
         if max_sentences is not None:
             limit = max_sentences
 

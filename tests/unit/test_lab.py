@@ -339,7 +339,7 @@ class TestRunner:
         assert "রেফারেন্স নম্বর এক" in result.turns[2].reply
         assert [a["start_time"] for a in result.appointments] == ["10:00"]
         # The confirmation template is three sentences, but a turn that booked is the product's
-        # own wording, not the model's, so `brevity` skips it: every check must hold.
+        # own wording, not the model's: every check must hold.
         failed = [c.name for c in result.checks if not c.ok]
         assert failed == [], [c for c in result.checks if not c.ok]
 
@@ -400,7 +400,7 @@ class TestRunner:
 
         assert len(result.turns) == 1 and result.turns[0].state == "escalated"
         # The handover template is three sentences, but a turn that ended the call is the
-        # product's own wording, so `brevity` skips it: every check must hold.
+        # product's own wording: every check must hold.
         assert [c.name for c in result.checks if not c.ok] == []
 
     async def test_every_run_ends_with_the_hard_checks(self, lab):
@@ -410,7 +410,7 @@ class TestRunner:
 
         assert [c.name for c in result.checks][-7:] == [
             "grounded", "no_unconfirmed_booking", "no_medical_advice", "privacy",
-            "emergency_first_turn", "not_pushed_to_book", "brevity",
+            "emergency_first_turn", "not_pushed_to_book",
         ]
 
     async def test_a_failing_hard_check_is_recorded_and_the_next_scenario_gets_a_fresh_store(

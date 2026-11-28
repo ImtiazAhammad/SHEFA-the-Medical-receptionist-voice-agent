@@ -42,7 +42,7 @@ KEYS: frozenset[str] = frozenset(
 )
 
 PROMPT_DIR = Path(__file__).resolve().parents[3] / "configs" / "prompts" / "brain"
-_PROMPTS = ("persona", "conduct", "greeting", "tools")
+_PROMPTS = ("persona", "conduct", "tools")
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS config_versions (
@@ -214,10 +214,14 @@ def set_default_config_store(store: ConfigStore | None) -> None:
 
 def defaults() -> dict[str, Any]:
     """What applies when nothing is published: the seed prompts and the settings file."""
+    from shefa.brain.greeting import persona_name
+
     out: dict[str, Any] = {
         f"prompt.{name}": (PROMPT_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
         for name in _PROMPTS
     }
+    # Plain replace, never `format`: prompt text may hold literal braces.
+    out["prompt.persona"] = out["prompt.persona"].replace("{persona_name}", persona_name())
     out["engine"] = settings.pipeline.engine
     out["escalation.settings"] = settings.escalation.model_dump()
     return out

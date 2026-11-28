@@ -23,7 +23,6 @@ from shefa import summary as call_summary
 from shefa.bangla import WEEKDAYS_BN
 from shefa.brain import safe
 from shefa.brain.confirm import KIN, strict_answer
-from shefa.brain.greeting import closing
 from shefa.brain.state import _doctor_label
 from shefa.brain.tools import CONFIRMED, NOT_IDENTIFIED, Resolved, ToolCall, ToolProblem, resolve
 from shefa.call_log import default_calls_store
@@ -56,6 +55,11 @@ MIN_NUMBER_DIGITS = 5  # fewer is no try at a phone number ("এক মিনি
 # the tools that succeeded this call (beside `state.done`), the once-a-call person offer, and a
 # patient made from a spoken number: the contact of a new booking, never an identity.
 WAIT = "brain_wait"
+# The goodbye is the model's own words; what it says of a booking is checked like any reply.
+GOODBYE_NOTE = (
+    "The caller is finished: say a warm goodbye. If a booking was made or moved this call, you "
+    "may remind them of its doctor, day and time."
+)
 SUCCEEDED = "brain_succeeded"
 OFFERED = "brain_person_offered"
 CONTACT_ONLY = "brain_contact_only"
@@ -787,7 +791,7 @@ async def act(
         )
     if resolved.tool == "end_call":
         session.state = "completed"
-        return await _say(speak, closing(state, language))
+        return Note(GOODBYE_NOTE)
     if resolved.tool == "request_callback":
         reason = str(resolved.args["reason"])
         if phone := caller_phone(session):

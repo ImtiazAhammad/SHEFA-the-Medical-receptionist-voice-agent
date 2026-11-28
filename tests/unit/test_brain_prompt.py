@@ -43,10 +43,10 @@ def _system(messages: list[dict[str, str]]) -> str:
 
 def test_cue_texts_are_exact() -> None:
     assert MOOD_CUES["calm"] == ""
-    assert MOOD_CUES["angry"] == (
-        "The caller is angry: apologise briefly for the trouble, do not argue, and get to "
-        "what they need."
-    )
+    assert MOOD_CUES["angry"] == "The caller sounds angry."
+    # Observations only: how to answer is the persona's to judge.
+    for cue in MOOD_CUES.values():
+        assert "short sentence" not in cue and "two clear choices" not in cue
     assert GOAL_CUES["information"] == (
         "The caller only wants information: answer it, and do not offer a booking unless "
         "they ask for one."

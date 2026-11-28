@@ -629,64 +629,13 @@ class VoicePipeline:
 
         Everything, the config read included, fits in `brain.greeting_timeout_s`; slow or
         failing in any way, the call opens with `fixed`."""
-        loop = asyncio.get_running_loop()
         budget = settings.brain.greeting_timeout_s
-        began = loop.time()
         engine = await self._engine_ready(session, timeout=min(CONFIG_READ_TIMEOUT_S, budget))
         if engine != "agent":
             return fixed
-        from datetime import datetime
-
         from shefa.brain import greeting as brain_greeting
-        from shefa.clinic.store import CLINIC_TZ
 
-        language = session.language.value
-
-        async def generate() -> str:
-            llm = await registry.get_llm()
-            # The clinic's name and the caller's are read off the loop: a locked file must not
-            # stop every other call's audio.
-            clinic_name, caller = await asyncio.to_thread(self._greeting_facts, session, language)
-            return await brain_greeting.greeting(
-                llm,
-                session.metadata["brain_config"],
-                clinic_name=clinic_name,
-                language=language,
-                now=datetime.now(CLINIC_TZ),
-                caller_name=caller,
-            )
-
-        left = max(budget - (loop.time() - began), 0.01)
-        try:
-            return await asyncio.wait_for(generate(), timeout=left)
-        except TimeoutError:
-            logger.warning("Greeting for %s was too slow; the fixed one is used", session.call_sid)
-            return fixed
-        except Exception:  # noqa: BLE001 - the caller must hear a greeting whatever happens
-            logger.exception("Greeting for %s failed; the fixed one is used", session.call_sid)
-            return fixed
-
-    @classmethod
-    def _greeting_facts(cls, session: CallSession, language: str) -> tuple[str, str | None]:
-        from shefa.clinic import default_clinic_store
-
-        return default_clinic_store().clinic_name(language), cls._caller_id_name(session)
-
-    @staticmethod
-    def _caller_id_name(session: CallSession) -> str | None:
-        """The name of the patient caller ID found, for the greeting; None for anyone else.
-        At the greeting nobody has spoken, so a patient here can only come from caller ID."""
-        if not session.patient_id:
-            return None
-        if session.patient_name:
-            return session.patient_name
-        from shefa.clinic import default_clinic_store
-
-        try:
-            patient = default_clinic_store().get_patient(int(session.patient_id))
-        except (ValueError, TypeError):
-            return None
-        return str((patient or {}).get("name") or "").strip() or None
+        return brain_greeting.greeting(session.language.value)
 
     @staticmethod
     def _default_greeting(session: CallSession) -> str:
