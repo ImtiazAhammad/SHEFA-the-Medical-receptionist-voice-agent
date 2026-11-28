@@ -106,11 +106,26 @@ def test_a_reply_states_only_what_the_clinic_data_holds(clinic, sentence, ok):
         ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই রবিবার বসেন।", False),  # only Saha sits Sunday
         ("ডাক্তার মোল্লা, ডাক্তার সাহা সবাই শনিবার বসেন।", False),  # only Molla sits Saturday
         ("ইউরোলজির সব ডাক্তার রবিবার বসেন।", False),
+        # a list of names sharing one claim is a group claim too
+        ("ডাক্তার সাহা, ডাক্তার মোল্লা আজ সকাল ১০টা থেকে বসছেন।", False),
+        ("ডাক্তার মোল্লা আর ডাক্তার বেগম আজ বসছেন।", True),
         ("ডাক্তার মোল্লা শনিবার আর ডাক্তার সাহা রবিবার বসেন।", True),
         ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই ইউরোলজির ডাক্তার।", True),
     ],
 )
 def test_a_claim_about_several_doctors_holds_for_each_of_them(clinic, sentence, ok):
+    assert _ok(sentence, clinic) is ok
+
+
+@pytest.mark.parametrize(
+    ("sentence", "ok"),
+    [
+        ("আজ শনিবার, ডাক্তার মোল্লা আছেন।", True),
+        ("আজ রবিবার, ডাক্তার সাহা আছেন।", False),  # today is Saturday
+        ("আজ সোমবার সকালে ডাক্তার মোল্লা আছেন।", False),
+    ],
+)
+def test_today_is_never_named_as_another_day(clinic, sentence, ok):
     assert _ok(sentence, clinic) is ok
 
 

@@ -1471,3 +1471,24 @@ def test_an_accepted_offer_replaces_the_day_the_caller_asked_for(executor):
     say(session, "হ্যাঁ ঠিক আছে", FakeLLM("unused", route=route_json("book", "calm", "booking")))
     pending = load(session).pending
     assert (pending["args"]["date"], pending["args"]["time"]) == (TOMORROW, "18:00")
+
+
+# --- 2026-11-29 replays: the router alone never opens a booking lookup -------------------------
+
+
+@pytest.mark.parametrize(
+    "line", ["আমার ছেলের তিন দিন ধরে জ্বর, কাকে দেখাবো?", "হাড়ের ডাক্তার দেখাতে চাই"]
+)
+def test_a_lookup_the_caller_never_asked_for_is_a_plain_reply(executor, line):
+    session = stranger_session()
+    llm = FakeLLM("জি, বলছি।", route=route_json("lookup_booking", "calm", "information"))
+    speak = say(session, line, llm)
+    assert speak.said == ["জি, বলছি।"]
+    assert executor.ran == []
+
+
+def test_a_caller_asking_about_their_booking_still_gets_the_lookup(executor):
+    session = stranger_session()
+    llm = FakeLLM("unused", route=route_json("lookup_booking", "calm", "lookup"))
+    speak = say(session, "আমার সিরিয়াল কবে?", llm)
+    assert speak.said and "unused" not in speak.said

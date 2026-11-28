@@ -238,6 +238,13 @@ def _history(session: CallSession, said: str) -> tuple[list[dict[str, str]], str
     return turns, previous
 
 
+def _asks_about_a_booking(said: str) -> bool:
+    """The caller's words are about a booking they have ("আমার সিরিয়াল কবে?")."""
+    from shefa.brain.state import LOOKUP_WORDS
+
+    return lookup.wants_lookup(said) or bool(LOOKUP_WORDS.search(said))
+
+
 def _apply_route(state: CallState, found: Route) -> None:
     """The router's mood and goal for this turn only; the word rules stay where it gave none,
     and the word rules' "angry" stands over any router mood.
@@ -528,6 +535,11 @@ class Brain:
             # The router alone never hangs up: end_call stands only on a goodbye or thanks with
             # nothing asked beside it; otherwise the turn is a plain reply ("none").
             if tool == "end_call" and not actions.says_goodbye(said):
+                routing.overruled = tool
+                tool = None
+            # Nor does it open a booking lookup the caller never asked for: "আমার ছেলের জ্বর,
+            # কাকে দেখাবো?" is a question for the reply, not "your booking's number, please".
+            if tool == "lookup_booking" and not _asks_about_a_booking(said):
                 routing.overruled = tool
                 tool = None
             routing.on_tool(tool)

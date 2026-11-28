@@ -902,6 +902,11 @@ def _in_today(subjects: list[tuple[str, _Subject]], grounds: Grounds) -> Verdict
     weekday = _today_weekday(grounds)
     if weekday is None:
         return None
+    for clause, _subject in subjects:
+        # "আজ রবিবার" on a Saturday: today is never named as another day.
+        said = _day_set(clause) if _TODAY_SAID.search(clause) else set()
+        if said and said != {weekday}:
+            return _fact("day", "today (it is another weekday)")
     for clause, subject in subjects:
         if not subject.doctors or not _TODAY_SAID.search(clause) or not _SITS.search(clause):
             continue
@@ -964,9 +969,18 @@ _TITLE_WORD = re.compile(_BN_DOCTOR.pattern + r"|\b(?:dr\.?|doctor)(?=\s)", re.I
 def _group_fault(text: str, grounds: Grounds, goal: str, language: str) -> Verdict | None:
     """A claim made for several doctors at once ("ডাক্তার মোল্লা ও ডাক্তার সাহা দুজনেই রবিবার
     বসেন", "ইউরোলজির সব ডাক্তার ...") is checked once for each of them, by name."""
-    if not _GROUP_WORD.search(text):
-        return None
     groups = _doctor_groups(grounds)
+    clauses = _clauses(text)
+    everyone_words = set().union(*groups) if groups else set()
+
+    def bare(clause: str) -> bool:  # only titles and doctors' names: "ডাক্তার মোল্লা,"
+        rest = _TITLE_WORD.sub(" ", clause).split()
+        return bool(rest) and all(set(_stems(w)) & everyone_words for w in rest)
+
+    # "ডাক্তার ক, ডাক্তার খ আজ বসছেন": names listed before one claim share it.
+    listed = len(clauses) > 1 and all(bare(c) for c in clauses[:-1]) and not bare(clauses[-1])
+    if not _GROUP_WORD.search(text) and not listed:
+        return None
     named = [g for g in groups if g & set(_titled_names(text))]
     # The words that say who: doctors' names, and for "ইউরোলজির সব ডাক্তার" the department's.
     who_words = set().union(*groups) if groups else set()
@@ -982,16 +996,19 @@ def _group_fault(text: str, grounds: Grounds, goal: str, language: str) -> Verdi
         who_words |= {w for department in meant for w in department.words}
     if len(named) < 2:
         return None
-    clause = next(c for c in _clauses(text) if _GROUP_WORD.search(c))
+    clause = next((c for c in clauses if _GROUP_WORD.search(c)), clauses[-1])
     # What is claimed, with every title, name, department and group word taken out.
     claim = " ".join(
         word
         for word in _TITLE_WORD.sub(" ", _GROUP_WORD.sub(" ", clause)).split()
         if not set(_stems(word)) & who_words and not _department_keys(word)
     )
+    english = language == "en"
     for doctor in named:
-        who = next((w for w in sorted(doctor) if not w.isascii()), sorted(doctor)[0])
-        verdict = check_sentence(f"ডাক্তার {who} {claim}", grounds, goal=goal, language=language)
+        # The doctor's name in the call's script, with that script's title.
+        who = next((w for w in sorted(doctor) if w.isascii() == english), sorted(doctor)[0])
+        title = "Dr" if english else "ডাক্তার"
+        verdict = check_sentence(f"{title} {who} {claim}", grounds, goal=goal, language=language)
         if not verdict.ok:
             return verdict
     return None
