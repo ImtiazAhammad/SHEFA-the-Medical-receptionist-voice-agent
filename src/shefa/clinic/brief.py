@@ -8,6 +8,7 @@ changes (free slots, bookings) still goes through a tool.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -52,7 +53,30 @@ def _fees(profile: dict[str, Any], visit_fee: Any) -> str:
     return ", ".join(parts)
 
 
-def _doctor_line(store: ClinicStore, doctor: dict[str, Any], language: str, *, full: bool) -> str:
+LEAVE_AHEAD_DAYS = 14  # a leave starting further ahead than this is left out
+
+
+def leave_note(store: ClinicStore, doctor_id: int, today: date) -> str:
+    """'on leave today, back after 2026-11-29' / 'on leave 2026-12-02 to 2026-12-04': the
+    doctor's nearest leave that is not over, within two weeks; '' when there is none."""
+    for leave in store.leaves(doctor_id):
+        start, end = date.fromisoformat(leave["start_date"]), date.fromisoformat(leave["end_date"])
+        if end < today or (start - today).days > LEAVE_AHEAD_DAYS:
+            continue
+        if start <= today:
+            return f"on leave today, back after {end.isoformat()}"
+        return f"on leave {start.isoformat()} to {end.isoformat()}"
+    return ""
+
+
+def _doctor_line(
+    store: ClinicStore,
+    doctor: dict[str, Any],
+    language: str,
+    *,
+    full: bool,
+    today: date | None = None,
+) -> str:
     profile = doctor.get("profile") or {}
     name = f"Dr {doctor['name_en']}"
     if doctor.get("name_bn"):
@@ -69,6 +93,8 @@ def _doctor_line(store: ClinicStore, doctor: dict[str, Any], language: str, *, f
     schedule = compact_days(store.doctor_schedule(doctor["id"]))
     if schedule:
         facts.append(f"days: {schedule}")
+    if today is not None and (away := leave_note(store, doctor["id"], today)):
+        facts.append(away)
     if full:
         sees = (profile.get("conditions") or {}).get(language) or (
             profile.get("conditions") or {}
@@ -88,10 +114,12 @@ def directory_brief(
     *,
     max_chars: int = DEFAULT_MAX_CHARS,
     header: str = HEADER,
+    today: date | None = None,
 ) -> str:
     """The directory block for ``language``; the empty string when the clinic has no doctors.
 
-    ``header`` replaces the instruction line on top (the brain gives its own).
+    ``header`` replaces the instruction line on top (the brain gives its own). With ``today``,
+    each doctor's leave that is not over (within two weeks) is said on their line.
 
     If the full block would exceed ``max_chars`` the optional detail (what each doctor sees,
     fees, notes) is dropped first so a large clinic still fits the model's context.
@@ -109,7 +137,9 @@ def directory_brief(
             if department.get("name_bn"):
                 title += f" / {department['name_bn']}"
             lines.append(title)
-            lines.extend(_doctor_line(store, d, language, full=full) for d in members)
+            lines.extend(
+                _doctor_line(store, d, language, full=full, today=today) for d in members
+            )
         text = "\n".join(lines)
         if len(text) <= max_chars:
             return text

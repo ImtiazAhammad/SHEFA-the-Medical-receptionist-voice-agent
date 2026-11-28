@@ -15,11 +15,13 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Any
 
+from shefa.bangla import WEEKDAYS_BN
 from shefa.brain.state import CallState, summary
 from shefa.config.settings import settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import date
 
     from shefa.brain.retrieve import Hit
 
@@ -90,6 +92,15 @@ def _facts(hits: list[Hit], language: str) -> str:
     return "\n".join(["Facts you may use:", *lines])
 
 
+_WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+
+def today_line(today: date) -> str:
+    """'Today: Saturday 2026-11-28 (শনিবার)': what "আজ" means, so the model can tell who is in."""
+    weekday = today.weekday()
+    return f"Today: {_WEEKDAYS_EN[weekday]} {today.isoformat()} ({WEEKDAYS_BN[weekday]})"
+
+
 def _system(
     state: CallState,
     config: dict[str, Any],
@@ -97,9 +108,12 @@ def _system(
     directory: str,
     extras: list[str],
     identified: bool,
+    today: date | None = None,
 ) -> str:
     # The same for the whole call: the prefix the server can cache.
     sections = [config["prompt.persona"], config["prompt.conduct"], directory]
+    if today is not None:
+        sections.append(today_line(today))
     if identified:
         sections.append(IDENTIFIED)
     # This turn's parts.
@@ -127,6 +141,7 @@ def compose(
     boundary_note: str = "",
     directory_for: Callable[[int], str] | None = None,
     identified: bool = False,
+    today: date | None = None,
 ) -> list[dict[str, str]]:
     """The messages for the model; `directory_for(max_chars)` gives a smaller directory block;
     `identified` says the caller is known by caller ID."""
@@ -156,7 +171,7 @@ def compose(
     kept = list(hits)
 
     def build(directory_text: str) -> list[dict[str, str]]:
-        system = _system(state, config, kept, directory_text, extras, identified)
+        system = _system(state, config, kept, directory_text, extras, identified, today)
         return [{"role": "system", "content": system}, *turns]
 
     messages = build(directory)

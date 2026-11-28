@@ -299,7 +299,7 @@ def _tool_args(
 
 
 def _reads(
-    clinic: str, said: str, language: str, session: CallSession
+    clinic: str, said: str, language: str, session: CallSession, today: _date | None = None
 ) -> tuple[list[Hit], list[Entry] | None, Any, str, str]:
     """Everything a turn reads from the databases, run in a worker thread so a locked file never
     holds the event loop: the knowledge hits and entries (None when the knowledge base could not
@@ -313,7 +313,7 @@ def _reads(
         logger.warning("Knowledge base unreadable for this turn (%s); going on without it", exc)
         hits, entries = [], None
     store = default_clinic_store()
-    directory = directory_brief(store, language, header=DIRECTORY_HEADER)
+    directory = directory_brief(store, language, header=DIRECTORY_HEADER, today=today)
     return hits, entries, store, directory, actions.caller_phone(session)
 
 
@@ -564,7 +564,7 @@ class Brain:
         offer = state.angry_turns >= 2 and not session.metadata.get(actions.OFFERED)
         clinic = current()
         hits, entries, store, directory, phone = await asyncio.to_thread(
-            _reads, clinic, said, language, session
+            _reads, clinic, said, language, session, today
         )
         grounds = _grounds(session, state, hits, directory, said, today, phone=phone)
 
@@ -620,9 +620,10 @@ class Brain:
                     tool_note=note,
                     correction=correction,
                     directory_for=lambda n: directory_brief(
-                        store, language, max_chars=n, header=DIRECTORY_HEADER
+                        store, language, max_chars=n, header=DIRECTORY_HEADER, today=today
                     ),
                     identified=identified(),
+                    today=today,
                 )
                 # Cut to one sentence only when the offer really follows.
                 out = await self._stream(
@@ -692,9 +693,10 @@ class Brain:
                 history,
                 correction=correction,
                 directory_for=lambda n: directory_brief(
-                    store, language, max_chars=n, header=DIRECTORY_HEADER
+                    store, language, max_chars=n, header=DIRECTORY_HEADER, today=today
                 ),
                 identified=identified(),
+                today=today,
             )
             out = await self._stream(
                 llm, messages, grounds, state, speak, routing,

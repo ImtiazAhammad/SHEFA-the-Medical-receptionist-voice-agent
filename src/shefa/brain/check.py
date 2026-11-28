@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import date as _date
 from functools import lru_cache
 
 from shefa.bangla import bn_number
@@ -881,6 +882,41 @@ def _sitting_day_beside(
         others = " , ".join(c for c, _s in subjects if not _only_today(c))
         if day := _unknown_day(others, own):
             return day
+    return None
+
+
+def _today_weekday(grounds: Grounds) -> int | None:
+    """Today's weekday (Monday 0), from the call's today value ("2026-11-28 শনিবার Saturday")."""
+    for value in grounds.values:
+        if value.today:
+            try:
+                return _date.fromisoformat(value.text.split()[0]).weekday()
+            except (ValueError, IndexError):
+                return None
+    return None
+
+
+def _in_today(subjects: list[tuple[str, _Subject]], grounds: Grounds) -> Verdict | None:
+    """A doctor said to be in today ("আজ ডাক্তার মোল্লা আছেন") must sit on today's weekday and
+    not be on leave today: "আজ" is read as today's weekday and checked like any sitting day."""
+    weekday = _today_weekday(grounds)
+    if weekday is None:
+        return None
+    for clause, subject in subjects:
+        if not subject.doctors or not _TODAY_SAID.search(clause) or not _SITS.search(clause):
+            continue
+        if _NEGATED_CLAIM.search(clause) or _only_today(clause) or _day_set(clause):
+            continue
+        own, _wider = _scope(clause, subject, grounds)
+        # The doctors the clause names, when it names any: "আজ ইউরোলজিতে ডাক্তার মোল্লা আছেন"
+        # says nothing of the department's other doctors, one of whom may be away.
+        named = set(_titled_names(clause))
+        mine = [line for line in own if _line_doctors(line) & named] if named else own
+        if any("on leave today" in line for line in mine or own):
+            return _fact("day", "today (the doctor is on leave)")
+        as_day = _TODAY_SAID.sub(f" {_BN_DAYS[weekday]}বার ", clause)
+        if day := _unknown_day(as_day, own):
+            return _fact("day", f"today ({day})")
     return None
 
 
@@ -2102,6 +2138,8 @@ def check_sentence(sentence: str, grounds: Grounds, *, goal: str, language: str)
             return fault
     if day := _sitting_day_beside(text, subjects, grounds):
         return _fact("day", day)
+    if fault := _in_today(subjects, grounds):
+        return fault
     if name := _unknown_doctor(text, known):
         return Verdict(False, "fact", f"the doctor's name {name} is not in the facts")
     if day := _open_on_a_closed_day(text, grounds.texts):
