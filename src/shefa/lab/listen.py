@@ -244,12 +244,13 @@ async def listen(replays: list[Replay], out_dir: Path, *, with_voice: bool = Tru
     from shefa.clinic import default as clinic_default
     from shefa.clinic.loader import import_directory_file
     from shefa.clinic.store import ClinicStore, clinic_today
-    from shefa.collector.live import SANDBOX_CLINIC
+    from shefa.collector.live import SANDBOX_CLINIC, use_sandbox_facilities
     from shefa.lab.scoring import isolate
     from shefa.models.registry import registry
     from shefa.pipeline.voice_pipeline import VoicePipeline
     from shefa.session.manager import SessionManager
 
+    use_sandbox_facilities()  # before `isolate` seeds the knowledge base from them
     with tempfile.TemporaryDirectory(prefix="shefa-listen-") as work:
         undo = isolate(Path(work), "agent")
         previous = clinic_default._store  # noqa: SLF001 - put back as found, never opened here

@@ -262,8 +262,10 @@ def test_sandbox_clinic_is_shefa_clinic_and_the_real_database_is_untouched(tmp_p
     real = Path(settings.storage.db_path)
     before = real.stat().st_mtime if real.exists() else None
     old_path, old_store = settings.storage.db_path, clinic_default._store
+    old_facilities = dict(settings.facilities)
     try:
         db = L.prepare_product(tmp_path)
+        assert "শুক্রবার বন্ধ" in settings.facilities["hours"]["bn"]
         assert settings.storage.db_path == str(db) and db.parent == tmp_path / "live"
         # A new file for the new clinic: the old sandbox (the 69-doctor roster) is left as it was.
         assert db.name == "agent-sandbox-shefa.db"
@@ -276,6 +278,8 @@ def test_sandbox_clinic_is_shefa_clinic_and_the_real_database_is_untouched(tmp_p
         assert again == db and len(clinic_default.default_clinic_store().doctors()) == 19
     finally:
         settings.storage.db_path, clinic_default._store = old_path, old_store
+        settings.facilities.clear()
+        settings.facilities.update(old_facilities)
     assert (real.stat().st_mtime if real.exists() else None) == before
 
 

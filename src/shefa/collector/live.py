@@ -109,6 +109,22 @@ class SharedSpeech:
 # sandbox that held the scripted calls' 69-doctor roster is never overwritten.
 SANDBOX_DB = "agent-sandbox-shefa.db"
 SANDBOX_CLINIC = Path(__file__).resolve().parents[3] / "configs" / "clinic.shefa.yaml"
+# What শেফা ক্লিনিক says about itself (settings.facilities): its hours match the doctors' days,
+# so "শুক্রবার খোলা?" has a true answer instead of "I don't know".
+SANDBOX_FACILITIES = {
+    "hours": {
+        "bn": "শেফা ক্লিনিক শনিবার থেকে বৃহস্পতিবার সকাল ১০টা থেকে রাত ৯টা পর্যন্ত খোলা, শুক্রবার বন্ধ।",
+        "en": "Shefa Clinic is open Saturday to Thursday, 10 am to 9 pm, and closed on Friday.",
+    },
+}
+
+
+def use_sandbox_facilities() -> None:
+    """The fictional clinic's own facts, for a topic this machine's settings do not name."""
+    from shefa.config.settings import settings
+
+    for topic, texts in SANDBOX_FACILITIES.items():
+        settings.facilities.setdefault(topic, dict(texts))
 
 
 def prepare_product(data_dir: Path) -> Path:
@@ -116,6 +132,7 @@ def prepare_product(data_dir: Path) -> Path:
     before anything opens a product store (clinic, calls, staff, audit)."""
     from shefa.config.settings import settings
 
+    use_sandbox_facilities()
     db = Path(data_dir) / "live" / SANDBOX_DB
     db.parent.mkdir(parents=True, exist_ok=True)
     settings.storage.db_path = str(db)
