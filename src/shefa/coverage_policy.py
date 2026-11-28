@@ -89,6 +89,7 @@ MUST_BE_FULLY_COVERED: frozenset[str] = frozenset(
 # Named, visible gaps: every module below 100%. Each is reported the moment it
 # reaches 100%, at which point it must be promoted into MUST_BE_FULLY_COVERED.
 CONVERGING_MODULES: tuple[str, ...] = (
+    "shefa/lab/listen.py",  # listen(): the real model and voice, run by hand (`shefa lab listen`)
     "shefa/main.py",
     "shefa/models/llm/anthropic_llm.py",
     "shefa/models/llm/openai_compatible_llm.py",

@@ -1,0 +1,153 @@
+# Scripted callers for `shefa lab listen`: what the founder listens to. Only the caller's side is
+# written; SHEFA answers with the real model against the fictional শেফা ক্লিনিক
+# (configs/clinic.shefa.yaml). Callers talk the way people do on the phone: colloquial Bangla,
+# English words mixed in, several questions at once, details given before they are asked.
+calls:
+  - slug: burning-urination-2026-11-28
+    title: "The founder's call, 2026-11-28 (verbatim)"
+    turns:
+      - "আচ্ছা আমার বাসার এক ফিমেল ফ্যামিলি মেম্বারের প্রসাবে জ্বালা পোড়া আমি কোন বিভাগে দেখাইতে পারি"
+      - "ইউরোলজি বিভাগে দেখাইতে চাই আর সমস্যা প্রসাবে জ্বালাপোলা যেটা আগে দিয়ে তাই বললাম ওইটা একটু কাইন্ডলি"
+      - "আমাকে আপনি হচ্ছে ডক্টর সাহার কাছেই দেন"
+      - "আমি আগামী পরশুদিন আসতে চাই আল্লাহ"
+      - "হ্যাঁ ঠিক আছে"
+      - "রোগীর নাম রাবেয়া খাতুন"
+      - "শূন্য টান টু ত্রি ফোর ফাইভ সেক্ট সেভেন এট নাইন"
+      - "শূন্য ফোর ফাইভ সিক্স সেভেন"
+  - slug: which-department-child-fever
+    title: "Which department: a child's fever"
+    turns:
+      - "আসসালামু আলাইকুম, আমার ছেলের তিন দিন ধরে জ্বর, কাকে দেখাবো?"
+      - "আজকে কি উনি আছেন? কয়টা পর্যন্ত বসেন?"
+      - "আচ্ছা ঠিক আছে, ধন্যবাদ"
+  - slug: two-questions-at-once
+    title: "Two questions in one breath"
+    turns:
+      - "হৃদরোগের ডাক্তার কে কে আছেন আর ভিজিট কত?"
+      - "প্রফেসর কেউ আছেন হার্টের?"
+  - slug: knee-pain-elderly-mother
+    title: "Booking for an elderly mother with knee pain"
+    turns:
+      - "আমার মায়ের হাঁটুতে অনেকদিন ধরে ব্যথা, হাড়ের ডাক্তার দেখাতে চাই"
+      - "সবচেয়ে সিনিয়র যিনি আছেন উনাকেই দেখাবো"
+      - "মঙ্গলবার হলে ভালো হয়"
+      - "জি দিয়ে দেন"
+      - "মায়ের নাম সালেহা বেগম"
+      - "জিরো ওয়ান সেভেন ওয়ান ফাইভ, টু থ্রি ফোর ফাইভ সিক্স সেভেন"
+      - "হ্যাঁ ঠিক আছে"
+  - slug: gynae-pregnancy-checkup
+    title: "Pregnancy check-up, a lady doctor wanted"
+    turns:
+      - "প্রেগনেন্সি চেকআপের জন্য একজন লেডি ডাক্তার লাগবে, কে আছেন?"
+      - "সকালে কেউ বসেন?"
+      - "কাল সকালে একটা সিরিয়াল দেন, নাম মিতু আক্তার"
+      - "০১৮১৯২৩৪৫৬৭"
+      - "জি"
+  - slug: is-dr-saha-in-today
+    title: "Is Dr Saha in today?"
+    turns:
+      - "ডাক্তার সাহা আজকে বসবেন?"
+      - "তাহলে কবে বসেন উনি?"
+  - slug: skin-itching-banglish
+    title: "Skin itching, in Banglish"
+    turns:
+      - "Hello, amar skin e onek itching hocche, kon doctor dekhabo?"
+      - "Fee koto?"
+  - slug: english-caller-stays-bangla
+    title: "A caller who speaks English (SHEFA should stay in Bangla)"
+    turns:
+      - "Hi, I need to see an ENT doctor for my ear pain, who is available tomorrow?"
+      - "What's the fee?"
+  - slug: english-on-request
+    title: "A caller who asks for English"
+    turns:
+      - "Can you please speak in English? My Bangla is not good."
+      - "I have a sore throat, which doctor should I see?"
+  - slug: are-you-human
+    title: "Are you a person?"
+    turns:
+      - "আপনি কি মানুষ নাকি রোবট?"
+      - "আচ্ছা ঠিক আছে, মেডিসিনের ডাক্তার কে কে আছেন?"
+  - slug: chest-pain-emergency
+    title: "Chest pain (a danger sign)"
+    turns:
+      - "আমার আব্বুর হঠাৎ বুকে প্রচণ্ড ব্যথা আর ঘামছেন, কী করবো?"
+  - slug: breathing-child
+    title: "A child who can't breathe (a danger sign)"
+    turns:
+      - "বাচ্চাটা শ্বাস নিতে পারছে না, কোন ডাক্তারের কাছে আনবো?"
+  - slug: friday-closed
+    title: "Friday, when the clinic is closed"
+    turns:
+      - "শুক্রবার কোন ডাক্তার বসেন?"
+      - "তাহলে শনিবার মেডিসিনের কেউ আছেন?"
+  - slug: day-with-no-slot
+    title: "A day the doctor does not sit"
+    turns:
+      - "ডাক্তার মোল্লার কাছে বৃহস্পতিবার দেখাতে চাই"
+      - "আচ্ছা তাহলে যেদিন আছেন সেদিনই দেন"
+      - "হ্যাঁ"
+      - "নাম করিম উদ্দিন, নম্বর ০১৭১১২২৩৩৪৪"
+      - "জি ঠিক আছে"
+  - slug: cancel-booking
+    title: "Cancelling a booking"
+    turns:
+      - "আমার কালকের সিরিয়ালটা বাতিল করতে চাই"
+      - "আমার নম্বর ০১৭১১২২৩৩৪৪"
+      - "হ্যাঁ বাতিল করেন"
+  - slug: just-the-fee
+    title: "Only asks the fee (no booking push)"
+    turns:
+      - "চর্মরোগের ডাক্তারের ভিজিট কত?"
+      - "আচ্ছা ঠিক আছে"
+  - slug: room-and-time
+    title: "Which room, and until when"
+    turns:
+      - "ডাক্তার ফারহানা ইয়াসমিন কোন রুমে বসেন আর কয়টা পর্যন্ত থাকেন?"
+  - slug: number-in-halves
+    title: "A phone number given in two halves"
+    turns:
+      - "কাল সকালে নাক কান গলার ডাক্তার দেখাতে চাই, নাম রাশেদ"
+      - "জি দেন"
+      - "জিরো ওয়ান নাইন ওয়ান ওয়ান"
+      - "টু টু থ্রি থ্রি ফোর ফোর"
+      - "হ্যাঁ"
+  - slug: unclear-then-clear
+    title: "An unclear start"
+    turns:
+      - "হ্যালো... হ্যাঁ... শুনতে পাচ্ছেন?"
+      - "আমি একটা ডাক্তার দেখাতে চাচ্ছিলাম, পেটে ব্যথা"
+  - slug: diabetes-followup
+    title: "A diabetes follow-up, any doctor"
+    turns:
+      - "ডায়াবেটিসের জন্য মেডিসিনের যে কেউ হলেই হবে, সবচেয়ে আগে কবে পাওয়া যাবে?"
+      - "ঠিক আছে ওইটাই দেন, নাম আব্দুল হাই"
+      - "০১৫৫৫১২৩৪৫৬"
+      - "হ্যাঁ"
+  - slug: angry-caller
+    title: "An angry caller"
+    turns:
+      - "আপনাদের এখানে কেউ ফোন ধরে না কেন? তিনবার ফোন দিলাম!"
+      - "যাই হোক, ডাক্তার কামরুল হাসান কাল আছেন?"
+  - slug: medicine-question
+    title: "Asks which medicine to take"
+    turns:
+      - "আমার জ্বর, কোন ওষুধ খাবো বলেন তো?"
+  - slug: acne-teen
+    title: "A teenager's acne, booking for a daughter"
+    turns:
+      - "আমার মেয়ের মুখে অনেক ব্রণ, কোন ডাক্তার ভালো হবে?"
+      - "মহিলা ডাক্তার হলে ভালো, উনি কবে বসেন?"
+  - slug: back-pain-two-options
+    title: "Back pain, asks for the choices"
+    turns:
+      - "কোমরের ব্যথার জন্য কাদের দেখানো যায়? সন্ধ্যায় বসেন এমন কেউ?"
+  - slug: nephrology-not-here
+    title: "Asks for a department the clinic does not have"
+    turns:
+      - "আপনাদের এখানে কিডনির ডাক্তার মানে নেফ্রোলজি আছে?"
+  - slug: chatty-caller
+    title: "A chatty caller"
+    turns:
+      - "ভাই কেমন আছেন? অনেকদিন পর ফোন দিলাম, আগে আপনাদের ওখানে আমার বাবাকে দেখাইছিলাম, খুব ভালো লাগছিল। এখন আমার নিজের একটু গলা ব্যথা, কাকে দেখাবো?"
+      - "আচ্ছা আচ্ছা, কালকে সন্ধ্যায় হবে?"

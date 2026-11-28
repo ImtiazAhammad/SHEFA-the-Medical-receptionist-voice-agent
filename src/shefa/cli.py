@@ -279,6 +279,13 @@ def build_parser() -> argparse.ArgumentParser:
         "azure:<voice> (default: the configured voice for --language)",
     )
     lab_voices.add_argument("--language", choices=["bn", "en"], default="bn")
+    lab_listen = lab_sub.add_parser(
+        "listen", help="replay scripted calls through the brain and write audio to listen to"
+    )
+    lab_listen.add_argument("--replays", default="configs/lab/human-replays.yaml")
+    lab_listen.add_argument("--out", required=True, help="the folder for the audio and the page")
+    lab_listen.add_argument("--only", default="", help="comma-separated replay slugs")
+    lab_listen.add_argument("--no-voice", action="store_true", help="transcripts only")
     lab_voices.add_argument("--out", default="voice-test")
     for command in (lab_run, lab_list):
         command.add_argument("--scenarios", default="configs/lab/scenarios.yaml")
@@ -1014,6 +1021,8 @@ def run_lab(args: argparse.Namespace) -> int:
 
     if args.lab_command == "voices":
         return run_voice_test(args)
+    if args.lab_command == "listen":
+        return _run_listen(args)
     if args.lab_command == "score":
         return _run_score(args)
     if args.lab_command == "bakeoff":
@@ -1040,6 +1049,29 @@ def run_lab(args: argparse.Namespace) -> int:
         return 2
     chosen = [s for s in scenarios if not wanted or s.id in wanted]
     return asyncio.run(_run_lab(chosen, args))
+
+
+def _run_listen(args: argparse.Namespace) -> int:
+    from shefa.lab import listen
+
+    try:
+        replays = listen.load_replays(args.replays)
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Cannot read {args.replays}: {error}", file=sys.stderr)
+        return 2
+    wanted = {slug.strip() for slug in args.only.split(",") if slug.strip()}
+    if wanted - {r.slug for r in replays}:
+        print(f"Unknown replay(s): {', '.join(sorted(wanted - {r.slug for r in replays}))}",
+              file=sys.stderr)  # fmt: skip
+        return 2
+    chosen = [r for r in replays if not wanted or r.slug in wanted]
+    out = Path(args.out)
+    calls = asyncio.run(listen.listen(chosen, out, with_voice=not args.no_voice))
+    flagged = sum(1 for call in calls for turn in call.turns if turn.flags)
+    broken = sum(1 for call in calls if call.error)
+    print(f"{len(calls)} calls replayed, {flagged} replies flagged, {broken} broken.")
+    print(f"Listen: {out / 'index.html'}")
+    return 0
 
 
 def _run_score(args: argparse.Namespace) -> int:
