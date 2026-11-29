@@ -331,9 +331,10 @@
   SHEFA had offered, which now fills the booking (`state.take_offer`). Also added: দেড়টা and
   আড়াইটা are parsed as times.
 - **Task 7:**
-  - a reply that fails the check twice still gets the honest per-kind line, and the call goes
-    on. Ending the call there (spec Q25) would cut many collector calls short on a fumbled fact;
-    the call does end on the failure line when the model itself fails;
+  - a reply that still invents a fact after one retry ("fact" or "unsupported") gets the Q25
+    failure line and the call ends, as the spec says (switched 2026-11-29 on the founder's go;
+    first built to carry on with the per-kind line). Medical advice, privacy, a false "done"
+    claim and a claim to be human keep their own truthful line, and the call goes on;
   - added: a claim to be human gets its own truthful line ("human" kind);
   - added: a group claim ("দুজনেই", "সব ডাক্তার") is checked for each doctor.
 - **Task 9:** the gate lives in `collector/engine_gate.py` (`shefa collect safety`, `shefa collect

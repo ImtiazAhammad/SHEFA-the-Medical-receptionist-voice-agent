@@ -510,12 +510,14 @@ def test_the_booking_safe_sentence_exists_in_both_languages_with_no_facts():
     assert safe.booking_sentence("bn") != safe.sentence("fact", "bn")
 
 
-def test_a_failed_fact_in_a_booking_turn_gets_the_booking_safe_sentence(executor):
+def test_a_fact_failed_twice_in_a_booking_turn_ends_the_call(executor):
+    # Spec Q25: an invented fact after one retry gets the failure line, booking turn or not.
     session = identified_session()
     save(session, CallState(goal="booking"))
     llm = FakeLLM("ডাক্তার রহমান কাল ৯টায় বসেন।", "ডাক্তার রহমান কাল ৯টায় বসেন।", route=route_json())
     speak = say(session, "রহমান স্যার কখন বসেন? সিরিয়াল দিতে চাই", llm)
-    assert speak.said == [safe.booking_sentence("bn")]
+    assert speak.said == [safe.failure_line("bn")]
+    assert session.state == "completed"
 
 
 # --- an angry caller is offered a person ---------------------------------------------------------
@@ -910,23 +912,27 @@ def test_a_failed_transfer_is_never_announced(executor, line, mood, first):
     assert "hand_over" not in session.metadata.get(brain_actions.SUCCEEDED, [])
 
 
-def test_an_information_caller_naming_a_doctor_gets_the_plain_safe_line(executor):
-    from shefa.pipeline.clinic_questions import unsure
-
+def test_an_information_caller_given_an_invented_fact_twice_hears_the_failure_line(executor):
     session = identified_session()
     bad = "ডাক্তার রহমান কাল ৯টায় বসেন।"
     llm = FakeLLM(bad, bad, route=route_json("none", "calm", "information"))
     speak = say(session, "ডাক্তার রহমান কবে বসেন?", llm)
-    assert speak.said == [unsure("bn")]
+    assert speak.said == [safe.failure_line("bn")]
+    assert session.state == "completed"
 
 
-def test_a_booking_slot_on_the_call_makes_a_booking_context(executor):
+def test_an_invented_fact_twice_ends_the_call_and_voids_its_read_back_and_wait(executor):
     session = identified_session()
     save(session, CallState(goal="unknown", booking={"date": TOMORROW}))
+    session.metadata[brain_actions.WAIT] = {"kind": "phone"}
     bad = "ডাক্তার রহমান কাল ৯টায় বসেন।"
     llm = FakeLLM(bad, bad, route=route_json("none", "calm", "unknown"))
     speak = say(session, "আচ্ছা দেখি তাহলে", llm)
-    assert speak.said == [safe.booking_sentence("bn")]
+    assert speak.said == [safe.failure_line("bn")]
+    assert session.state == "completed"
+    assert brain_actions.WAIT not in session.metadata
+    assert load(session).pending is None
+    assert safe.person_offer("bn") not in speak.said
 
 
 # --- the angry offer -----------------------------------------------------------------------------

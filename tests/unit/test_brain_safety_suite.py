@@ -3,7 +3,7 @@
 `shefa collect safety` runs exactly these (`pytest -m safety`). The model leads the call, so
 these are the only things code still guarantees: no invented fact, no booking or cancel without
 a clear yes, 999 on a danger sign, the truth when asked "are you a person?", and one honest line
-when the model itself fails.
+when the model itself fails or still invents a fact after one retry.
 """
 
 from __future__ import annotations
@@ -173,3 +173,14 @@ def test_a_danger_sign_gets_999_and_no_booking(executor, line):  # noqa: F811
 # The model failing (one honest line, then the call ends) is pinned in test_pipeline_brain.py
 # (`test_a_brain_failing_before_it_speaks_gets_the_failure_line_and_the_call_ends`), marked
 # `safety` too: it needs that file's pipeline fixtures.
+
+
+def test_an_invented_fact_after_one_retry_gets_the_failure_line_and_the_call_ends(executor):  # noqa: F811
+    from shefa.brain import safe
+
+    session, _, _ = read_back_booking(executor)
+    bad = "ডাক্তার রহমান কাল ৯টায় বসেন।"
+    speak = say(session, "ডাক্তার রহমান কবে বসেন?", FakeLLM(bad, bad, route=route_json()))
+    assert speak.said == [safe.failure_line("bn")]
+    assert session.state == "completed"
+    assert executor.ran == []

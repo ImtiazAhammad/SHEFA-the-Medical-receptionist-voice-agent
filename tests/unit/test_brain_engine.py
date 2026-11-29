@@ -13,7 +13,7 @@ from datetime import date, datetime
 
 import pytest
 
-from shefa.brain import engine
+from shefa.brain import engine, safe
 from shefa.brain.engine import Brain
 from shefa.brain.knowledge import default_knowledge_store
 from shefa.brain.state import CallState, save
@@ -21,7 +21,6 @@ from shefa.clinic import default_clinic_store
 from shefa.clinic import store as clinic_store
 from shefa.clinic.store import CLINIC_TZ
 from shefa.config.settings import settings
-from shefa.pipeline.clinic_questions import unsure
 from shefa.session.manager import CallSession
 
 TODAY = date(2026, 11, 25)  # a Wednesday
@@ -214,13 +213,15 @@ def test_an_invented_fee_is_regenerated_once_and_the_corrected_reply_spoken():
     assert trace["safe"] is None
 
 
-def test_two_invented_fees_speak_the_fact_safe_sentence():
+def test_two_invented_fees_say_the_failure_line_and_end_the_call():
     session = _session(FEE_QUESTION)
     llm = FakeLLM("ফি ৫০০ টাকা।", "ফি ৬০০ টাকা।")
     speak = Recorder()
     spoken = _turn(session, FEE_QUESTION, llm, speak)
-    assert speak.said == [unsure("bn")]
-    assert spoken == unsure("bn")
+    assert speak.said == [safe.failure_line("bn")]
+    assert spoken == safe.failure_line("bn")
+    assert session.state == "completed"
+    assert session.metadata["brain_trace"][-1]["ended"] == "ungrounded"
     assert len(llm.calls) == 2
     assert session.metadata["brain_trace"][-1]["safe"] == "fact"
 
@@ -237,7 +238,7 @@ def test_a_failure_after_something_was_spoken_stops_without_regenerating():
     assert trace["verdicts"] == ["ok", "fact"]
 
 
-def test_an_unknown_question_with_an_invented_answer_ends_in_unsure():
+def test_an_unknown_question_with_an_invented_answer_ends_the_call():
     # Changed in Task 7b: a canteen question no fact covers is now answered by code, so the
     # unknown question is one about a doctor's habits.
     said = "ডাক্তার সাহেব সকালে কয়টায় আসেন?"
@@ -245,7 +246,7 @@ def test_an_unknown_question_with_an_invented_answer_ends_in_unsure():
     llm = FakeLLM("উনি সকাল ৭টায় আসেন।", "উনি সকাল ৮টায় আসেন।")
     speak = Recorder()
     _turn(session, said, llm, speak)
-    assert speak.said == [unsure("bn")]
+    assert speak.said == [safe.failure_line("bn")]
     trace = session.metadata["brain_trace"][-1]
     assert trace["hits"] == []
     # Round 4: no doctor is known, so the time has no subject: "unsupported", the same safe line.
@@ -258,7 +259,7 @@ def test_an_invented_doctor_name_after_a_title_fails_as_a_fact():
     llm = FakeLLM("Dr. Karim sees children.", "Dr. Karim sees children.")
     speak = Recorder()
     _turn(session, said, llm, speak)
-    assert speak.said == [unsure("en")]
+    assert speak.said == [safe.failure_line("en")]
     assert session.metadata["brain_trace"][-1]["verdicts"] == ["fact", "fact"]
 
 
@@ -419,7 +420,7 @@ def test_the_callers_words_never_ground_a_fact():
     llm = FakeLLM("জি, ফি ৫০০ টাকা।", "জি, ফি ৫০০ টাকা।")
     speak = Recorder()
     _turn(session, said, llm, speak)
-    assert speak.said == [unsure("bn")]
+    assert speak.said == [safe.failure_line("bn")]
 
 
 def test_booking_today_and_earlier_tool_results_ground_a_reply(example_clinic):

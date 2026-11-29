@@ -60,6 +60,8 @@ TOOL_CORRECTION = (
 )
 CHECK_CORRECTION = "Your last reply was not used because {reason}. Say it again without that."
 REPEAT_FALLBACK = "Sorry, could you say that again?"
+# Check failures that mean an invented fact; twice in one turn and the call ends (spec Q25).
+UNGROUNDED = frozenset({"fact", "unsupported"})
 EMERGENCY_NUMBER = "999"
 # Goals that a question asked along the way never replaces (the Task 4 rule in `state._goal`).
 _REAL_GOALS = frozenset({"booking", "change", "lookup", "complaint"})
@@ -743,6 +745,16 @@ class Brain:
                 if not last:
                     correction = CHECK_CORRECTION.format(reason=problem.reason)
                     continue
+                if problem.kind in UNGROUNDED:
+                    # Still a fact the clinic never gave, after one retry (spec Q25): one honest
+                    # line and the call ends; the desk calls back. A read-back or a wait is void.
+                    if state.pending is not None:
+                        actions.drop_pending(session, state)
+                    session.metadata.pop(actions.WAIT, None)
+                    session.state = "completed"
+                    trace["ended"] = "ungrounded"
+                    await say_fixed(safe.failure_line(language), problem.kind)
+                    break
                 # A booking context: the call is building or changing a booking, and the
                 # caller is not only asking (the booking line asks for a day: a push).
                 booking = state.goal != "information" and (
