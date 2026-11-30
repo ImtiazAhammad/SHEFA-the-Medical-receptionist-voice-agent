@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from shefa.brain import actions, safe
-from shefa.brain.check import Grounds, Verdict, check_sentence, offers_booking
+from shefa.brain.check import Grounds, Verdict, check_sentence, doctor_said, offers_booking
 from shefa.brain.config import call_config
 from shefa.brain.prompt import DIRECTORY_HEADER, compose
 from shefa.brain.retrieve import Hit as _RetrievedHit
@@ -823,6 +823,9 @@ class Brain:
             if verdict.ok:
                 await speak(text)
                 out.spoken.append(text)
+                if named := doctor_said(text, grounds):
+                    # The reply's next sentence ("তার রুম নং ৬০১") is about the doctor just named.
+                    grounds.doctor = named
                 return limit is None or len(out.spoken) < limit
             if verdict.kind in ("push", "language"):
                 out.dropped = verdict

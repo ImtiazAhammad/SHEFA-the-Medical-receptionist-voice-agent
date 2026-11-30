@@ -854,9 +854,22 @@ def _clause_fault(clause: str, subject: _Subject, grounds: Grounds) -> Verdict |
             return _unsaid_subject(words) if not subject.resolved else _fact("time", words)
     if time := _unknown_time(clause, own):
         return _unsaid_subject(time) if not subject.resolved else _fact("time", time)
+    if _NO_DOCTOR.search(clause) and _NEGATED_CLAIM.search(clause):
+        # "শুক্রবার কোন ডাক্তার বসেন না": true when no doctor's days include it.
+        sitting = set().union(*(_ground_days(line) for line in _doctor_lines(grounds)))
+        if clash := next((m.group() for r in _DAYS_SAID for m in r.finditer(clause)
+                          if _day_index(m.group(1)) in sitting), None):  # fmt: skip
+            return _fact("day", f"{clash} (a doctor sits then)")
+        return None
     if day := _unknown_day(clause, own):
         return _unsaid_subject(day) if not subject.resolved else _fact("day", day)
     return None
+
+
+# "কোন ডাক্তার বসেন না", "no doctor sits": a claim about every doctor at once.
+_NO_DOCTOR = re.compile(
+    _B + r"(?:কোন|কোনো)\s+(?:ডাক্তার|ডাক্তারই|চিকিৎসক)" + r"|\bno\s+doctors?\b", re.IGNORECASE
+)
 
 
 # A clause that says a doctor sits or sees patients, with no day of its own.
@@ -2213,6 +2226,13 @@ def _open_on_a_closed_day(text: str, texts: list[str]) -> str | None:
 # --- the check --------------------------------------------------------------------------------
 
 
+def doctor_said(sentence: str, grounds: Grounds) -> str:
+    """The name words of the one doctor of the facts ``sentence`` names, '' for none or several.
+    A reply's next sentence ("তার রুম নং ৬০১", "প্রথম দেখা ৳১০০০") is about this doctor."""
+    named = _doctors_in(_norm(sentence), _doctor_groups(grounds))
+    return " ".join(sorted(next(iter(named)))) if len(named) == 1 else ""
+
+
 def check_sentence(sentence: str, grounds: Grounds, *, goal: str, language: str) -> Verdict:
     """The first rule the sentence breaks, most serious first (a stranger's number reports as
     privacy, not as an unknown number); `push` and `language` come last because the engine only
@@ -2269,6 +2289,10 @@ def check_sentence(sentence: str, grounds: Grounds, *, goal: str, language: str)
     # A yes about named doctors rests on their own codes; one naming none on any doctor's.
     named = _doctors_in(stated, _doctor_groups(grounds))
     code_texts = _own_lines(grounds, set().union(*named)) if named else grounds.texts
+    if named and _SITS.search(stated) and _today_weekday(grounds) is not None:
+        # "হ্যাঁ, ডাক্তার কামরুল আজ আছেন": the today rule above has checked today's weekday
+        # against the doctor's days, so "আজ" needs no fact of its own.
+        stated = _TODAY_SAID.sub(" ", stated)
     if unsupported_claim(stated) and not _backed_yes(stated, known | _code_words(code_texts)):
         return Verdict(False, "unsupported", "it says yes to something the facts do not state")
     if grounds.caller and _parrots(text, grounds, claim_ok is True):

@@ -969,3 +969,33 @@ def test_n3_half_past_one_is_a_time_checked_whole(decompose):
     sentence = _norm_nfd(sentence) if decompose else sentence
     assert verdict(sentence, "কতক্ষণ বসেন?").kind == "fact"
     assert verdict(sentence, "কতক্ষণ বসেন?", clinic=_sultana_until("13:30")).ok
+
+
+# --- 2026-11-30 replays: true answers the check refused ------------------------------------------
+
+
+def test_yes_a_doctor_who_sits_today_is_in_today():
+    # TODAY is a Saturday: Dr Sultana sits Sat/Mon/Wed, Dr Rahman does not.
+    assert verdict("হ্যাঁ, ডাক্তার সুলতানা আজ ক্লিনিকে আছেন।", "সুলতানা আজ আছেন?").ok
+    assert not verdict("হ্যাঁ, ডাক্তার রহমান আজ ক্লিনিকে আছেন।", "রহমান আজ আছেন?").ok
+
+
+def test_tar_is_a_pronoun_for_the_calls_doctor():
+    sultana = {"doctor": "Dr. Sultana"}
+    assert verdict("তার ফি ৬০০ টাকা।", "ফি কত?", booking=sultana).ok
+    assert verdict("তার ফি ৯০০ টাকা।", "ফি কত?", booking=sultana).kind == "fact"
+
+
+def _shefa():
+    from shefa.collector.live import SANDBOX_CLINIC
+
+    return yaml.safe_load(SANDBOX_CLINIC.read_text(encoding="utf-8"))
+
+
+def test_no_doctor_on_a_day_no_doctor_sits_is_true():
+    # No শেফা ক্লিনিক doctor sits on Friday; several sit on Monday.
+    said = "শুক্রবার কোন ডাক্তার আছেন?"
+    assert verdict("শুক্রবার কোন ডাক্তার বসেন না।", said, clinic=_shefa()).ok
+    assert verdict("No doctor sits on Friday.", said, clinic=_shefa(), language="en").ok
+    monday = verdict("সোমবার কোন ডাক্তার বসেন না।", said, clinic=_shefa())
+    assert monday.kind == "fact"

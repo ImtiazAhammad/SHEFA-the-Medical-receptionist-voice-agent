@@ -1405,3 +1405,23 @@ def test_m2_the_turn_does_not_wait_for_the_rest_of_the_router_answer():
     assert took < 0.3
     route = session.metadata["brain_trace"][-1]["route"]
     assert route is not None and route["goal"] == "unknown"
+
+
+def test_a_sentence_about_the_doctor_just_named_is_checked_against_that_doctor(example_clinic):
+    # "তার ফি ..." follows a sentence naming Dr Sultana (2026-11-30 replays: "তার রুম নং ৬০১"
+    # was refused as said about no doctor).
+    said = "উনি কবে বসেন আর ফি কত?"
+    session = _session(said)
+    llm = FakeLLM("ডাক্তার সুলতানা শনিবার, সোমবার ও বুধবার বসেন। তার ফি ৬০০ টাকা।")
+    speak = Recorder()
+    _turn(session, said, llm, speak)
+    assert speak.said == ["ডাক্তার সুলতানা শনিবার, সোমবার ও বুধবার বসেন।", "তার ফি ৬০০ টাকা।"]
+
+
+def test_the_next_sentence_still_needs_that_doctors_own_fact(example_clinic):
+    said = "উনি কবে বসেন আর ফি কত?"
+    session = _session(said)
+    llm = FakeLLM("ডাক্তার সুলতানা শনিবার, সোমবার ও বুধবার বসেন। তার ফি ৯০০ টাকা।", "unused")
+    speak = Recorder()
+    _turn(session, said, llm, speak)
+    assert speak.said == ["ডাক্তার সুলতানা শনিবার, সোমবার ও বুধবার বসেন।"]
