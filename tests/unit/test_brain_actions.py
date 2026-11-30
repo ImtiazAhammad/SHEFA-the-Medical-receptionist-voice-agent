@@ -1598,3 +1598,16 @@ def test_a_whole_booking_with_ideal_replies_books_in_the_clinic():
         int(session.patient_id or 0), upcoming_from="2026-11-25"
     )
     assert any(a["date"] == TOMORROW and a["start_time"] == "17:00" for a in booked), heard
+
+
+def test_mid_booking_the_router_cannot_move_a_booking_on_shefas_own_word(executor):
+    # A4 day-with-no-slot: after "...পরিবর্তন করতে চান?", "নাম করিম উদ্দিন, নম্বর ০১৭..." came
+    # back reschedule_booking, and the caller heard the cancel-and-move rules.
+    session = identified_session()
+    say(session, BOOK_LINE, FakeLLM("unused", route=route_json("book", "calm", "booking")))
+    llm = FakeLLM("জি, ধন্যবাদ।", route=route_json("reschedule_booking", "calm", "change"))
+    say(session, "নাম করিম উদ্দিন, নম্বর ০১৭১১২২৩৩৪৪", llm)
+    trace = session.metadata["brain_trace"][-1]
+    assert trace["tool"] != "reschedule_booking"
+    assert trace["route"]["overruled"] == "reschedule_booking"
+    assert load(session).goal == "booking"

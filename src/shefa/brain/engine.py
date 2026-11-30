@@ -29,7 +29,17 @@ from shefa.brain.prompt import DIRECTORY_HEADER, compose
 from shefa.brain.retrieve import Hit as _RetrievedHit
 from shefa.brain.retrieve import retriever_for
 from shefa.brain.router import Route, route
-from shefa.brain.state import Cues, agrees, doctor_named, load, save, take_offer, take_pick, track
+from shefa.brain.state import (
+    CHANGE_WORDS,
+    Cues,
+    agrees,
+    doctor_named,
+    load,
+    save,
+    take_offer,
+    take_pick,
+    track,
+)
 from shefa.brain.tools import ToolCall
 from shefa.clinic import default_clinic_store
 from shefa.clinic.brief import directory_brief
@@ -325,6 +335,9 @@ def _reads(
     return hits, entries, store, directory, actions.caller_phone(session)
 
 
+_CHANGES = frozenset({"cancel_booking", "reschedule_booking"})
+
+
 class _Routing:
     """The router's answer for one turn, as it arrives.
 
@@ -551,6 +564,12 @@ class Brain:
             if tool == "lookup_booking" and not _asks_about_a_booking(said):
                 routing.overruled = tool
                 tool = None
+            # Nor does it cancel or move a booking mid-booking on SHEFA's own word ("…পরিবর্তন
+            # করতে চান?" then "নাম করিম, নম্বর ০১৭…" came back reschedule_booking): the caller's
+            # line must say it.
+            if tool in _CHANGES and state.goal == "booking" and not CHANGE_WORDS.search(said):
+                routing.overruled = tool
+                tool = None
             routing.on_tool(tool)
 
         try:
@@ -559,7 +578,8 @@ class Brain:
             found = Route(None, None, None, f"{type(exc).__name__}: {exc}"[:200])
         on_tool(found.tool)  # no-op when the stream already told it
         if routing.overruled and found.tool == routing.overruled:
-            found = Route(None, found.mood, found.goal, found.error)
+            goal = None if found.tool in _CHANGES else found.goal
+            found = Route(None, found.mood, goal, found.error)
         return found, int((time.monotonic() - routing.began) * 1000)
 
     async def _turn(
