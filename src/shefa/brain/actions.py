@@ -68,6 +68,7 @@ OFFERED = "brain_person_offered"
 CONTACT_ONLY = "brain_contact_only"
 GROUNDS = "brain_grounds"
 LAST_LISTING = "brain_last_listing"  # the arguments of the latest free-times listing
+VOLUNTEERED = "brain_volunteered_phone"  # a mobile number the caller gave before it was asked
 # A hand-over's call argument: say the 999 line before the transfer (a possible emergency).
 EMERGENCY_FIRST = "emergency_first"
 ENDED = frozenset({"escalated", "escaped", "terminated", "completed"})
@@ -526,6 +527,10 @@ def settles(
     is never an answer ("শ্বাস নিতে পারছি না" holds a "না"): it closes everything and goes to the
     router, which hands it over."""
     open_now = state.pending is not None or WAIT in session.metadata or lookup.active(session)
+    if not open_now and is_bd_mobile(volunteered := parse_spoken_digits(said)):
+        # A number given before it was asked ("নাম করিম, নম্বর ০১৭১১…") is kept for when the
+        # booking needs it: it is read back then, never asked for again.
+        session.metadata[VOLUNTEERED] = {"phone": volunteered, "said": said}
     if is_emergency(said, _spoken(state.language)):
         _drop_pending(session, state, grounds)
         session.metadata.pop(WAIT, None)
@@ -668,18 +673,20 @@ async def settle(
             "tool": "phone", "phone": phone, "then": wait["tool"], "args": wait["args"],
             "asked": False,
         }  # fmt: skip
-        digits = speak_digits(phone, language, style=style)
-        text = (
-            f"আপনার নম্বর {digits}। ঠিক আছে?"
-            if language == "bn"
-            else f"Your number is {digits}. Is that right?"
-        )
-        return await _say(speak, text)
+        heard = f"{wait.get('said', '')} {said}"
+        return await _say(speak, _number_read_back(phone, heard, language))
     # A name, for the booking that waited on it. The line set no other slot: a patient named
     # like a doctor ("সুলতানা বেগম") does not switch the booking's doctor.
     name = _is_name(said, state)
     state.booking = {**_saved_booking(session), "name": name}
     return await _resume(wait["tool"], wait["args"], session, state, grounds, speak, today, trace)
+
+
+def _number_read_back(phone: str, said: str, language: str) -> str:
+    digits = speak_digits(phone, language, style=digit_style(said))
+    if language == "bn":
+        return f"আপনার নম্বর {digits}। ঠিক আছে?"
+    return f"Your number is {digits}. Is that right?"
 
 
 def _saved_booking(session: CallSession) -> dict[str, str]:
@@ -801,6 +808,12 @@ async def act(
     resolved = resolve(call, session, state, today=today)
     if isinstance(resolved, ToolProblem):
         if resolved.message == NOT_IDENTIFIED:
+            if given := session.metadata.pop(VOLUNTEERED, None):
+                state.pending = {
+                    "tool": "phone", "phone": given["phone"], "then": call.name,
+                    "args": dict(call.args), "asked": False,
+                }  # fmt: skip
+                return await _say(speak, _number_read_back(given["phone"], given["said"], language))
             session.metadata[WAIT] = {"for": "phone", "tool": call.name, "args": dict(call.args)}
             return await _say(speak, guided.ask_phone(language))
         if resolved.message.startswith(_NAME_MISSING):

@@ -1558,3 +1558,14 @@ def test_the_same_times_twice_are_narrowed_to_one_offer(executor):
     again = FakeLLM("unused", "জি, বলছি।", route=route_json("book"))
     say(session, "হ্যাঁ ঠিক আছে", again)
     assert "offer just the first, Rahman on 2026-11-26 at 18:00" in _system(again.calls[1])
+
+
+def test_a_number_given_before_it_was_asked_is_read_back_not_asked_again(executor):
+    from shefa.session.manager import CallSession as Session
+
+    session = Session(call_sid="CA-volunteer")
+    session.add_turn("assistant", "আসসালামু আলাইকুম।")
+    say(session, "নাম করিম, নম্বর ০১৭১১২২৩৩৪৪", FakeLLM("জি, ধন্যবাদ।", route=route_json()))
+    speak = say(session, BOOK_LINE, FakeLLM("unused", route=route_json("book", "calm", "booking")))
+    assert speak.said[-1].startswith("আপনার নম্বর") and speak.said[-1].endswith("ঠিক আছে?")
+    assert load(session).pending["tool"] == "phone"
