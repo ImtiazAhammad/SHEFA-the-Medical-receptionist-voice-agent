@@ -372,7 +372,14 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
 
 
 # "দিয়ে দেন", "করে দিন": go ahead with what was just said, question or not.
-_GO_AHEAD = _words(_B + r"(?:দিয়ে দেন|দিয়ে দিন|দেন|দিন|করে দেন|করে দিন|বুক করুন)", r"\bbook it\b")
+_GO_AHEAD = _words(
+    _B + r"(?:দিয়ে দেন|দিয়ে দিন|করে দেন|করে দিন|বুক করুন|দেন)" + r"(?![ঀ-৿])",
+    # "দিন" is also "day": a go-ahead only at the end of what is said, never after a word that
+    # makes it a day ("কোন দিন", "অন্য দিন", "দুই দিন").
+    r"(?<!কোন )(?<!অন্য )(?<!ওই )(?<!সেই )(?<!যে )(?<!এক )(?<!দুই )(?<!তিন )(?<!কয় )"
+    r"(?<![ঀ-৿])দিন(?=\s*[,।.!]?\s*$)",
+    r"\bbook it\b",
+)
 
 
 def take_offer(state: CallState, offer: str, said: str, today: date) -> None:

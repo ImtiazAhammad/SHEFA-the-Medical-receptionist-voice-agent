@@ -290,6 +290,9 @@ def reprompt(session: Any) -> str:
 # --- directory lookups -----------------------------------------------------------------------
 
 
+_FOLD_SAFE = 6  # characters a folded word needs before the fold alone may match it
+
+
 def _similar(a: str, b: str) -> bool:
     if a == b:
         return True
@@ -307,16 +310,25 @@ def symptom_departments(said: str) -> list[dict[str, Any]]:
     """Every department whose doctors see this problem best: one, or several that tie
     ("প্রস্রাবে জ্বালাপোড়া" is Medicine's and Urology's)."""
     store = default_clinic_store()
-    words = [fold(w) for w in tokens(said)]
+    words = [(w, fold(w)) for w in tokens(said)]
     if not words:
         return []
+
+    def heard(part: str) -> bool:
+        # The fold makes "টিকা" and "টাকা" one word: a short word must also match as spelled.
+        folded = fold(part)
+        return any(
+            _similar(folded, f) and (len(folded) >= _FOLD_SAFE or _similar(part, w))
+            for w, f in words
+        )
+
     best: dict[int, int] = {}
     for doctor in store.doctors():
         conditions = (doctor.get("profile") or {}).get("conditions") or {}
         phrases = [p for lang in conditions.values() for p in (lang or [])]
         for phrase in phrases:
-            parts = [fold(w) for w in tokens(phrase)]
-            if parts and all(any(_similar(p, w) for w in words) for p in parts):
+            parts = tokens(phrase)
+            if parts and all(heard(p) for p in parts):
                 best[doctor["department_id"]] = max(
                     best.get(doctor["department_id"], 0), len(parts)
                 )

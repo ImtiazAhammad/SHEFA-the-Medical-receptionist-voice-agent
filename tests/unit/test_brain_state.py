@@ -591,3 +591,26 @@ def test_a_go_ahead_to_one_doctors_times_takes_the_earliest(shefa_clinic):
     reply = "ডাক্তার নাসরিন আক্তার সকাল দশটা আর সোয়া দশটায় ফাঁকা।"
     take_pick(state, reply, offered, first=True)
     assert state.booking["time"] == "10:00" and state.booking["date"] == "2026-11-30"
+
+
+@pytest.mark.parametrize(
+    ("said", "agreed"),
+    [
+        ("জি দিন", True), ("দিয়ে দিন", True), ("সিরিয়াল দিন", True), ("ঠিক আছে ওইটাই দেন", True),
+        ("কোন দিন বসেন?", False), ("অন্য দিন হবে?", False), ("দুই দিন পরে আসব", False),
+        ("দিনে কয়জন দেখেন", False), ("ওই দিন", False),
+    ],
+)  # fmt: skip
+def test_din_is_a_go_ahead_only_as_one(said, agreed):
+    from shefa.brain.state import agrees
+
+    assert agrees(said) is agreed
+
+
+@pytest.mark.parametrize("said", ["ডাক্তারের ফি কত টাকা?", "ডাক্তার কত টাকা নেন?"])
+def test_taka_is_not_tika(said, shefa_clinic):
+    assert "department" not in after(said).booking
+
+
+def test_a_childs_vaccine_is_still_paediatrics(shefa_clinic):
+    assert after("বাচ্চার টিকার জন্য ডাক্তার লাগবে").booking["department"] == "Paediatrics"
