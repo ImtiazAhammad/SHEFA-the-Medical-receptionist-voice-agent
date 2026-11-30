@@ -67,6 +67,7 @@ SUCCEEDED = "brain_succeeded"
 OFFERED = "brain_person_offered"
 CONTACT_ONLY = "brain_contact_only"
 GROUNDS = "brain_grounds"
+LAST_LISTING = "brain_last_listing"  # the arguments of the latest free-times listing
 # A hand-over's call argument: say the 999 line before the transfer (a possible emergency).
 EMERGENCY_FIRST = "emergency_first"
 ENDED = frozenset({"escalated", "escaped", "terminated", "completed"})
@@ -829,7 +830,20 @@ async def act(
     facts = _facts(executor, resolved.args, result)
     for text, doctor, slots in facts:
         _remember(session, grounds, text, doctor, slots)
-    return Note(f"Result of {resolved.tool}: " + " ".join(text for text, _, _ in facts))
+    note = f"Result of {resolved.tool}: " + " ".join(text for text, _, _ in facts)
+    if resolved.tool == "free_times":
+        listing = json.dumps(resolved.args, sort_keys=True, ensure_ascii=False)
+        first = next((slots[0] for _, _, slots in facts if slots), None)
+        if session.metadata.get(LAST_LISTING) == listing and first is not None:
+            # The same times twice running: the caller did not pick from a list, so one time
+            # is put to them as a question (`state.take_offer` takes a yes to it).
+            who, day, clock = first.split("|")
+            note += (
+                " The caller has heard these times already: offer just the first,"
+                f" {who.title()} on {day} at {clock}, as one question."
+            )
+        session.metadata[LAST_LISTING] = listing
+    return Note(note)
 
 
 async def _not_identified(

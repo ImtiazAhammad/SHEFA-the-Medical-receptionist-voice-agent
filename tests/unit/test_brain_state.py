@@ -447,6 +447,8 @@ def shefa_clinic():
         ("নাম মিতু আক্তার", "মিতু আক্তার"),  # and Dr Nasrin Akter
         ("জি, নাম হলো মিতু আক্তার", "মিতু আক্তার"),
         ("পেশেন্টের নাম রাশেদ", "রাশেদ"),
+        ("মায়ের নাম সালেহা বেগম", "সালেহা বেগম"),
+        ("আমার বাবার নাম আব্দুল হাই", "আব্দুল হাই"),
     ],
 )
 def test_a_patients_name_is_taken_and_never_read_as_a_doctor(said, name, shefa_clinic):
@@ -496,6 +498,7 @@ def test_anyone_will_do_is_kept(said, shefa_clinic):
     [
         ("গাইনি ডাক্তার দেখাতে চাই", "Obstetrics & Gynaecology"),
         ("আমার মায়ের হাঁটুতে ব্যথা, একটা সিরিয়াল দিতে চাই", "Orthopaedics"),
+        ("প্রেগনেন্সি চেকআপের জন্য একজন লেডি ডাক্তার লাগবে, কে আছেন?", "Obstetrics & Gynaecology"),
     ],
 )
 def test_the_department_the_caller_needs_is_kept(said, department, shefa_clinic):
@@ -544,3 +547,27 @@ def test_a_pick_two_slots_fit_settles_nothing(shefa_clinic):
     state = after("পাঁচটায় দিন")
     take_pick(state, "পাঁচটায় দিন", OFFERED)
     assert "time" not in state.booking and "doctor" not in state.booking
+
+
+def test_a_common_surname_alone_names_no_doctor(shefa_clinic):
+    # "বেগম" is half the women in the country, not Dr Rokeya Begum.
+    assert "doctor" not in after("রোগী সালেহা বেগম, বয়স ষাট").booking
+    assert after("রোকেয়া বেগম ম্যাডামের কাছে দেখাবো").booking["doctor"] == "Dr. Rokeya Begum"
+    assert after("ডাক্তার বেগমের কাছে দেখাবো").booking["doctor"] == "Dr. Rokeya Begum"
+
+
+def test_go_ahead_after_a_recommended_doctor_takes_that_doctor(shefa_clinic):
+    from shefa.brain.state import take_offer
+
+    state = after("জি দিয়ে দেন")
+    offer = "মঙ্গলবার ডাক্তার রফিকুল ইসলামের সাথে দেখা করতে পারেন।"
+    take_offer(state, offer, "জি দিয়ে দেন", TODAY)
+    assert state.booking["doctor"] == "Dr. Rafiqul Islam"
+
+
+def test_a_plain_ok_to_a_statement_takes_nothing(shefa_clinic):
+    from shefa.brain.state import take_offer
+
+    state = after("জি")
+    take_offer(state, "ডাক্তার রফিকুল ইসলাম মঙ্গলবার বসেন।", "জি", TODAY)
+    assert "doctor" not in state.booking

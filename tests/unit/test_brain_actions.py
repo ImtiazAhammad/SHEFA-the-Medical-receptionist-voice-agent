@@ -1547,3 +1547,14 @@ def test_a_pick_from_the_free_times_just_offered_is_read_back(executor):
     assert pending is not None and pending["args"]["time"] == "18:30"
     assert executor.ran[-1][0] == "check_appointment_slots"  # nothing booked before the yes
     assert speak.said
+
+
+def test_the_same_times_twice_are_narrowed_to_one_offer(executor):
+    executor.results["check_appointment_slots"] = free_tomorrow("18:00", "18:30")
+    session = identified_session()
+    first = FakeLLM("unused", "জি, বলছি।", route=route_json("free_times"))
+    say(session, FREE_LINE, first)
+    assert "offer just the first" not in _system(first.calls[1])
+    again = FakeLLM("unused", "জি, বলছি।", route=route_json("book"))
+    say(session, "হ্যাঁ ঠিক আছে", again)
+    assert "offer just the first, Rahman on 2026-11-26 at 18:00" in _system(again.calls[1])

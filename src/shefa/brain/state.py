@@ -244,6 +244,7 @@ def doctor_named(said: str) -> dict[str, Any] | None:
     """The one doctor named anywhere in the sentence ("ডাক্তার রহমানকে কাল দেখাতে চাই")."""
     doctors = default_clinic_store().doctors()
     words = tokens(said)
+    titled = {w for m in _TITLED.finditer(said) for w in tokens(m.group(1))}
     for size in (2, 1):  # a full name beats a single word
         found: dict[int, dict[str, Any]] = {}
         for start in range(len(words) - size + 1):
@@ -252,11 +253,19 @@ def doctor_named(said: str) -> dict[str, Any] | None:
             for ending in _CASE_ENDINGS:
                 if gram.endswith(ending) and len(gram) - len(ending) >= 3:
                     variants.add(gram[: -len(ending)])
+            plain_surname = False
+            if size == 1 and variants & COMMON_SURNAMES:
+                after = words[start + 1] if start + 1 < len(words) else ""
+                plain_surname = gram not in titled and not after.startswith(_HONORIFICS)
             for variant in variants:
                 ranked = rank_doctors(variant, doctors, floor=0.75)
                 matches = best_matches(ranked, size)
-                if len(matches) == 1:
-                    found.setdefault(matches[0]["id"], matches[0])
+                if len(matches) != 1:
+                    continue
+                # A surname alone names a doctor only when it is their whole name.
+                if plain_surname and len(tokens(str(matches[0].get("name_bn") or ""))) > 1:
+                    continue
+                found.setdefault(matches[0]["id"], matches[0])
         if found:
             # Two different doctors in one sentence: say nothing rather than guess.
             return next(iter(found.values())) if len(found) == 1 else None
@@ -273,9 +282,26 @@ def _department_needed(said: str) -> tuple[dict[str, Any] | None, bool]:
     is matched against the doctors' problems: "৮০০ টাকা তো?" came out as Paediatrics (টিকা)."""
     if (named := default_clinic_store().find_department(said)) is not None:
         return named, True
-    if _PROBLEM_WORDS.search(said):
+    if _PROBLEM_WORDS.search(said) or _NEED_WORDS.search(said):
         return symptom_department(said), False
     return None, False
+
+
+# A line saying what the caller needs a doctor for ("প্রেগনেন্সি চেকআপের জন্য ডাক্তার লাগবে").
+_NEED_WORDS = _words(
+    _B + r"(?:ডাক্তার|দেখাতে|দেখাব|লাগবে|চেকআপ|চেক আপ)",
+    r"\b(?:doctor|check-?up|see a)\b",
+)
+# Surnames half the callers share: alone they name no doctor ("সালেহা বেগম" is not Dr Rokeya
+# Begum) unless a title goes with them ("ডাক্তার বেগম", "বেগম ম্যাডাম").
+COMMON_SURNAMES = frozenset(
+    {
+        "বেগম", "খাতুন", "আক্তার", "আখতার", "আক্তারী", "ইসলাম", "উদ্দিন", "উদ্দীন", "হোসেন",
+        "হোসাইন", "আহমেদ", "আহমদ", "চৌধুরী", "মিয়া", "সরকার", "শেখ", "খান", "রহমান", "আলী",
+    }
+)  # fmt: skip
+_TITLED = re.compile(r"(?:ডাক্তার|ডাঃ|ডা\.|ডক্টর|\bdr\.?|\bdoctor)\s+(\S+)", re.IGNORECASE)
+_HONORIFICS = ("ম্যাডাম", "স্যার", "সাহেব", "আপা")
 
 
 def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
@@ -288,7 +314,8 @@ def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
     if group == 1 and not _PATIENT_PREFIX.match(m.group()) and before:
         # "ডাক্তারের নাম রহমান", "আপনার নাম কী?": someone else's name, not the patient's.
         last = before[-1].strip(".,;:!?।")
-        if last.endswith("র") and last != "আর":
+        kin = re.fullmatch(_KIN_BN + r"(?:য়ের|ের|র)", last)
+        if last.endswith("র") and last != "আর" and kin is None:
             return None
     name: list[str] = []
     for raw in m.group(group).split():
@@ -344,6 +371,10 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
         booking["name"] = given[0]
 
 
+# "দিয়ে দেন", "করে দিন": go ahead with what was just said, question or not.
+_GO_AHEAD = _words(_B + r"(?:দিয়ে দেন|দিয়ে দিন|দেন|দিন|করে দেন|করে দিন|বুক করুন)", r"\bbook it\b")
+
+
 def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
     """A yes to the slot SHEFA just offered ("কাল সন্ধ্যা ৬টায় বসবেন, দিয়ে দেব?" "হ্যাঁ") takes
     that slot: its doctor, day and time replace what the caller asked for before ("পরশু", when
@@ -351,8 +382,10 @@ def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
     back before anything is booked."""
     from shefa.pipeline.confirm import yes_no
 
-    if not offer.rstrip().endswith("?") or yes_no(said) is not True:
+    if yes_no(said) is not True:
         return
+    if not offer.rstrip().endswith("?") and not _GO_AHEAD.search(said):
+        return  # "জি" to a plain statement is a nod, not a choice
     offered: dict[str, str] = {}
     _slots(offer, today, offered)
     offered.pop("name", None)
