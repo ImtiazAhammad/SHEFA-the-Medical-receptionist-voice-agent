@@ -299,10 +299,17 @@ def _similar(a: str, b: str) -> bool:
 
 def symptom_department(said: str) -> dict[str, Any] | None:
     """The one department whose doctors see this problem ("বাচ্চার জ্বর" -> Pediatrics)."""
+    found = symptom_departments(said)
+    return found[0] if len(found) == 1 else None
+
+
+def symptom_departments(said: str) -> list[dict[str, Any]]:
+    """Every department whose doctors see this problem best: one, or several that tie
+    ("প্রস্রাবে জ্বালাপোড়া" is Medicine's and Urology's)."""
     store = default_clinic_store()
     words = [fold(w) for w in tokens(said)]
     if not words:
-        return None
+        return []
     best: dict[int, int] = {}
     for doctor in store.doctors():
         conditions = (doctor.get("profile") or {}).get("conditions") or {}
@@ -314,12 +321,10 @@ def symptom_department(said: str) -> dict[str, Any] | None:
                     best.get(doctor["department_id"], 0), len(parts)
                 )
     if not best:
-        return None
+        return []
     top = max(best.values())
-    winners = [d for d, n in best.items() if n == top]
-    if len(winners) != 1:
-        return None
-    return next((d for d in store.departments() if d["id"] == winners[0]), None)
+    winners = {d for d, n in best.items() if n == top}
+    return [d for d in store.departments() if d["id"] in winners]
 
 
 # The old private name, kept so callers inside the guided engine stay as they are.

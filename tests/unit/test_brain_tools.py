@@ -297,9 +297,28 @@ def test_free_times_takes_the_department_from_the_call_state_or_the_problem():
     assert run("free_times", {}, state=ill).args["specialty"] == "Cardiology"
 
 
-def test_free_times_with_no_doctor_and_no_department_looks_at_everyone():
-    resolved = run("free_times", {"day": "কাল"})
+def test_free_times_for_a_caller_who_takes_anyone_looks_at_everyone():
+    anyone = CallState(booking={"anyone": "yes"})
+    resolved = run("free_times", {"day": "কাল"}, state=anyone)
     assert resolved == Resolved("free_times", "check_appointment_slots", {"date": TOMORROW})
+
+
+def test_free_times_with_nothing_known_asks_about_the_problem_not_the_doctor():
+    problem = run("free_times", {"day": "কাল"})
+    assert isinstance(problem, ToolProblem) and "what the problem is" in problem.message
+    assert "which doctor" not in problem.message
+
+
+def test_a_problem_two_departments_see_offers_both_departments_doctors(clinic):
+    fever = {"conditions": {"bn": ["জ্বর"], "en": ["fever"]}}
+    child = clinic.add_doctor("Child", clinic.add_department("Paediatrics", "শিশু"),
+                              name_bn="শিশু", profile=fever)  # fmt: skip
+    adult = clinic.add_doctor("Adult", clinic.add_department("General", "জেনারেল"),
+                              name_bn="জেনারেল", profile=fever)  # fmt: skip
+    ill = CallState(problem="জ্বর", booking={"date": TOMORROW})
+    resolved = run("free_times", {}, state=ill)
+    both = sorted([child, adult])
+    assert resolved.args == {"doctor_ids": both, "date": TOMORROW}
 
 
 def test_free_times_with_no_day_takes_the_earliest_day_with_a_free_time(clinic):

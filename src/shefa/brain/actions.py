@@ -160,6 +160,15 @@ def _remember(
     ground(grounds, text, doctor)
 
 
+def offered_slots(session: CallSession) -> list[str]:
+    """The free times the latest slot listing gave (one entry per doctor, `MAX_DOCTORS` at
+    most), for matching the caller's pick; a read-back is no offer."""
+    entries = [
+        e for e in session.metadata.get(GROUNDS, []) if e.get("slots") and not e.get("read_back")
+    ]
+    return [slot for e in entries[-MAX_DOCTORS:] for slot in e["slots"]]
+
+
 def _forget(
     session: CallSession, grounds: Grounds | None, slots: set[str], *, read_back_only: bool = False
 ) -> None:
@@ -289,6 +298,8 @@ def _slot_facts(args: dict[str, Any], result: dict[str, Any]) -> list[Fact]:
     listings = result["doctors"] if isinstance(result.get("doctors"), list) else [result]
     wanted = args.get("doctor_id")
     listings = [i for i in listings if wanted is None or i.get("doctor_id") == wanted]
+    if allowed := args.get("doctor_ids"):  # the doctors of the departments the problem fits
+        listings = [i for i in listings if i.get("doctor_id") in allowed]
     hours = _period_hours(args.get("period"))
     many = wanted is None and len(listings) > 1
 

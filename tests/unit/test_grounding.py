@@ -39,6 +39,13 @@ SUNDAY = date(2026, 11, 8)
         ("বিকেলে একটা অ্যাপয়েন্টমেন্ট লাগবে", None),
         ("সকাল সাড়ে একটা", None),
         ("রাত একটায়", "01:00"),
+        ("সন্ধ্যা ছটায়", "18:00"),
+        ("সন্ধ্যা সাড়ে ছটায়", "18:30"),
+        ("দুপুরে একটা সিরিয়াল দিন", None),
+        ("রাতে একটা অ্যাপয়েন্টমেন্ট আছে?", None),
+        ("দুপুর একটা", "13:00"),
+        ("দুপুর একটা থেকে", "13:00"),
+        ("রাত একটার দিকে", "01:00"),
         ("দুপুর ১টায়", "13:00"),
         ("বিকেল ১টা", "13:00"),
     ],
@@ -125,3 +132,21 @@ def test_the_last_mention_wins_when_the_caller_corrects_or_moves(said, day, time
 )
 def test_half_past_one_and_two_have_their_own_words(said, time):
     assert parse_time(said) == time
+
+
+@pytest.mark.parametrize(
+    ("said", "readings"),
+    [
+        ("পাঁচটায় দিন", ["05:00", "17:00"]),
+        ("৫টারটা", ["05:00", "17:00"]),
+        ("সাড়ে পাঁচটা", ["05:30", "17:30"]),
+        ("বিকেল পাঁচটায়", ["17:00"]),
+        ("একটা সিরিয়াল দিন", []),
+        ("৬:৩০", ["06:30", "18:30"]),
+        ("ঠিক আছে", []),
+    ],
+)
+def test_clock_readings_give_both_halves_of_the_day_when_no_part_is_said(said, readings):
+    from shefa.pipeline.grounding import clock_readings
+
+    assert clock_readings(said) == readings

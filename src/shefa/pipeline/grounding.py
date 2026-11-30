@@ -21,6 +21,7 @@ _WORD_NUMBERS: dict[str, int] = {word: n for n, word in enumerate(_BN_0_99)}
 # wrong time.
 _WORD_NUMBERS.update(
     {
+        "ছ": 6,  # "ছটা", "সাড়ে ছটায়": how six o'clock is said
         "তিরিশ": 30,
         "ত্রিস": 30,
         "তিরিস": 30,
@@ -81,6 +82,8 @@ _BN_CLOCK = re.compile(
 )
 # "একটা" is also the article "a"; the word means one o'clock only at noon or at night.
 _ONE_OCLOCK_PERIODS = frozenset({"noon", "night"})
+# A bare "একটা" with a word after it that is no clock word ("একটা সিরিয়াল") is the article.
+_ARTICLE_AFTER = re.compile(r"(?<=টা)\s+(?!বাজে|বাজ|থেকে|পর্যন্ত|নাগাদ|দিকে|এর|র\b)[ঀ-৿]")
 _EN_CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.IGNORECASE)
 # Half past one and two have words of their own: "দেড়টা" is 1:30, "আড়াইটা" 2:30.
 _BN_HALF_CLOCK = re.compile(r"(?P<half>দেড়|আড়াই)\s*টা(?:য়|র)?")
@@ -136,8 +139,11 @@ def parse_time(text: str) -> str | None:
         period = _period_before(digits, match.start())
         if hour is None or not 1 <= hour <= 12 or period is None:
             continue
-        if match["hour"].strip() == "এক" and period not in _ONE_OCLOCK_PERIODS:
-            continue  # "সকালে একটা সিরিয়াল" is "a serial in the morning", not 1 a.m.
+        if match["hour"].strip() == "এক" and (
+            period not in _ONE_OCLOCK_PERIODS
+            or (not match["fraction"] and _ARTICLE_AFTER.match(digits, match.end()))
+        ):
+            continue  # "সকালে একটা সিরিয়াল", "রাতে একটা অ্যাপয়েন্টমেন্ট": "a", not one o'clock
         if not match["minute"] and "মিনিট" in digits[match.end() : match.end() + 24]:
             continue  # "ten, <something I cannot read> minutes": not ten o'clock sharp
         minute = _int(match["minute"]) if match["minute"] else 0
@@ -157,6 +163,45 @@ def parse_time(text: str) -> str | None:
         if clock is not None:
             candidates.append((match.start(), f"{clock:02d}:30"))
     return max(candidates)[1] if candidates else None
+
+
+_HM = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
+
+
+def clock_readings(text: str) -> list[str]:
+    """Every 'HH:MM' the last clock said can mean: one when a part of the day goes with it
+    ("বিকেল পাঁচটায়"), both halves of the day when none does ("পাঁচটায় দিন" is 05:00 or
+    17:00). Only for matching a time already offered, never for booking on its own."""
+    if (exact := parse_time(text)) is not None:
+        return [exact]
+    digits = text.translate(_BN_DIGITS)
+    found: list[tuple[int, int, int]] = []  # (position, hour 1-12, minute)
+    for match in _BN_CLOCK.finditer(digits):
+        hour = _int(match["hour"])
+        if hour is None or not 1 <= hour <= 12:
+            continue
+        article = match["hour"].strip() == "এক" and not match["fraction"]
+        if article and _ARTICLE_AFTER.match(digits, match.end()):
+            continue
+        minute = _int(match["minute"]) if match["minute"] else 0
+        if match["fraction"] == "সাড়ে":
+            minute = 30
+        elif match["fraction"] == "সোয়া":
+            minute = 15
+        elif match["fraction"] == "পৌনে":
+            hour, minute = (hour - 1) or 12, 45
+        if minute is not None and minute <= 59:
+            found.append((match.start(), hour, minute))
+    for match in _BN_HALF_CLOCK.finditer(digits):
+        found.append((match.start(), 1 if match["half"] == "দেড়" else 2, 30))
+    for match in _HM.finditer(digits):
+        hour, minute = int(match[1]), int(match[2])
+        if 1 <= hour <= 12 and minute <= 59:
+            found.append((match.start(), hour, minute))
+    if not found:
+        return []
+    _, hour, minute = max(found)
+    return [f"{h:02d}:{minute:02d}" for h in (hour % 12, hour % 12 + 12)]
 
 
 _EN_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")

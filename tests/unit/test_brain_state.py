@@ -461,8 +461,33 @@ def test_a_doctor_named_beside_the_patients_name_is_still_the_doctor(shefa_clini
     assert state.booking["doctor"] == "Dr. Rokeya Begum"
 
 
-def test_asking_for_a_name_is_no_name(shefa_clinic):
-    assert "name" not in after("নাম কী বলতে হবে?").booking
+@pytest.mark.parametrize(
+    "said",
+    ["নাম কী বলতে হবে?", "ডাক্তারের নাম রহমান", "নাম মনে নেই", "নাম বলুন", "আপনার নাম কী?"],
+)
+def test_words_about_a_name_are_no_patients_name(said, shefa_clinic):
+    assert "name" not in after(said).booking
+
+
+def test_a_new_department_replaces_a_doctor_from_another(shefa_clinic):
+    state = after("ডাক্তার শহিদুল মোল্লার কাছে দেখাতে চাই")
+    assert state.booking["doctor"] == "Dr. Shahidul Molla"
+    state = track(state, "না, গাইনি ডাক্তার দেখাবো", today=TODAY)
+    assert state.booking["department"] == "Obstetrics & Gynaecology"
+    assert "doctor" not in state.booking and "doctor_id" not in state.booking
+
+
+def test_the_doctors_own_department_keeps_the_doctor(shefa_clinic):
+    state = after("ডাক্তার শহিদুল মোল্লার কাছে দেখাতে চাই")
+    state = track(state, "উনি তো ইউরোলজির ডাক্তার, তাই না?", today=TODAY)
+    assert state.booking["doctor"] == "Dr. Shahidul Molla"
+
+
+@pytest.mark.parametrize(
+    "said", ["যেকোনো ডাক্তার হলেই হবে", "যে কোনো ডাক্তার", "সবচেয়ে আগে যার কাছে পাওয়া যায়", "anyone is fine"]
+)
+def test_anyone_will_do_is_kept(said, shefa_clinic):
+    assert after(said).booking.get("anyone") == "yes"
 
 
 @pytest.mark.parametrize(
@@ -483,3 +508,38 @@ def test_a_problem_two_departments_see_names_neither(shefa_clinic):
 
 def test_a_named_doctor_leaves_no_department(shefa_clinic):
     assert "department" not in after("ডাক্তার রোকেয়া বেগমের কাছে দেখাতে চাই").booking
+
+
+# --- the caller picks one of the times just offered ----------------------------------------------
+
+OFFERED = [
+    "imran hossain|2026-12-01|17:00",
+    "imran hossain|2026-12-01|17:15",
+    "rafiqul islam|2026-12-01|17:00",
+    "rafiqul islam|2026-12-01|17:30",
+]
+
+
+def test_a_doctor_and_a_bare_hour_pick_one_offered_slot(shefa_clinic):
+    from shefa.brain.state import take_pick
+
+    state = after("ইমরান সাহেবের কাছে পাঁচটায় দিন")
+    take_pick(state, "ইমরান সাহেবের কাছে পাঁচটায় দিন", OFFERED)
+    assert state.booking["doctor"] == "Dr. Imran Hossain"
+    assert (state.booking["date"], state.booking["time"]) == ("2026-12-01", "17:00")
+
+
+def test_a_time_only_one_doctor_has_picks_that_doctor(shefa_clinic):
+    from shefa.brain.state import take_pick
+
+    state = after("সাড়ে পাঁচটারটা দিন")
+    take_pick(state, "সাড়ে পাঁচটারটা দিন", OFFERED)
+    assert state.booking["doctor"] == "Dr. Rafiqul Islam" and state.booking["time"] == "17:30"
+
+
+def test_a_pick_two_slots_fit_settles_nothing(shefa_clinic):
+    from shefa.brain.state import take_pick
+
+    state = after("পাঁচটায় দিন")
+    take_pick(state, "পাঁচটায় দিন", OFFERED)
+    assert "time" not in state.booking and "doctor" not in state.booking

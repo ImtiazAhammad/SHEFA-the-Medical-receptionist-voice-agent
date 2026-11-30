@@ -5,8 +5,8 @@ find_doctors {"specialty"|"symptom"|"name": str}
 free_times {"doctor"?: str, "specialty"?: str, "day"?: str, "period"?: str}
 book {"doctor": str, "day": str, "time": str, "name": str}
 Leave out what the caller has not said: with no doctor, free_times gives the free times of the
-department they need (or of every doctor); with no day, the earliest day. Offer those times;
-never make the caller pick a doctor or a time first.
+department their problem needs (or of every doctor, when anyone will do); with no day, the
+earliest day. Offer those times; never make the caller pick a doctor or a time first.
 lookup_booking {}
 cancel_booking {"which"?: str}
 reschedule_booking {"which"?: str, "day": str, "time": str}
@@ -20,8 +20,8 @@ TOOL {"name": "find_doctors", "args": {"symptom": "বাচ্চার জ্�
 TOOL {"name": "find_doctors", "args": {"specialty": "cardiology"}}
 TOOL {"name": "free_times", "args": {"doctor": "ডাক্তার রহমান", "day": "কাল", "period": "বিকেল"}}
 TOOL {"name": "free_times", "args": {"doctor": "Dr. Hossain", "day": "Friday"}}
-TOOL {"name": "free_times", "args": {"specialty": "গাইনি", "period": "সকাল"}}
-TOOL {"name": "free_times", "args": {}}
+TOOL {"name": "free_times", "args": {"specialty": "cardiology", "period": "সকাল"}}
+TOOL {"name": "free_times", "args": {"symptom": "বুকে ব্যথা"}}
 TOOL {"name": "book", "args": {"doctor": "ডাক্তার রহমান", "day": "কাল", "time": "বিকেল ৫টা", "name": "করিম"}}
 TOOL {"name": "book", "args": {"doctor": "Dr. Hossain", "day": "Friday", "time": "6 pm", "name": "Karim Ahmed"}}
 TOOL {"name": "lookup_booking", "args": {}}

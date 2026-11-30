@@ -186,7 +186,7 @@ def test_free_times_with_no_doctor_looks_at_every_doctor_and_asks_nothing(execut
     session = identified_session()
     executor.results["check_appointment_slots"] = {"date": TOMORROW, "doctors": []}
     llm = FakeLLM("unused", "জি, বলছি।", route=route_json("free_times"))
-    say(session, "কাল কোন সময় খালি আছে?", llm)
+    say(session, "কাল যেকোনো ডাক্তারের কোন সময় খালি আছে?", llm)
     assert executor.ran == [("check_appointment_slots", {"date": TOMORROW})]
     assert "Tool problem" not in _system(llm.calls[1])
 
@@ -1530,7 +1530,20 @@ def test_free_times_across_doctors_names_the_soonest_three_with_three_times_each
     }
     session = identified_session()
     llm = FakeLLM("unused", "জি, বলছি।", route=route_json("free_times"))
-    say(session, "কাল কোন সময় খালি আছে?", llm)
+    say(session, "কাল যেকোনো ডাক্তারের কোন সময় খালি আছে?", llm)
     note = _system(llm.calls[1]).split("Result of free_times:")[1]
     assert "Morning" in note and "Noon" in note and "Evening" in note and "Late" not in note
     assert "09:30" in note and "09:45" not in note
+
+
+def test_a_pick_from_the_free_times_just_offered_is_read_back(executor):
+    # Turn 1 lists Dr Rahman's free times; turn 2 the caller picks one by its hour alone.
+    executor.results["check_appointment_slots"] = free_tomorrow("18:00", "18:30")
+    executor.previews["book_appointment"] = BOOK_PREVIEW
+    session = identified_session()
+    say(session, FREE_LINE, FakeLLM("unused", "জি, বলছি।", route=route_json("free_times")))
+    speak = say(session, "সাড়ে ছটায় দিন, নাম করিম", FakeLLM("unused", route=route_json("book")))
+    pending = load(session).pending
+    assert pending is not None and pending["args"]["time"] == "18:30"
+    assert executor.ran[-1][0] == "check_appointment_slots"  # nothing booked before the yes
+    assert speak.said

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from shefa.brain.state import _doctor_label, doctor_named
 from shefa.clinic import default_clinic_store
 from shefa.pipeline.grounding import in_period, parse_date, parse_period, parse_time
-from shefa.pipeline.guided import symptom_department
+from shefa.pipeline.guided import symptom_department, symptom_departments
 from shefa.tools.executor import missing_arguments
 
 if TYPE_CHECKING:
@@ -314,15 +314,25 @@ def _find_doctors(args: dict[str, Any], state: CallState) -> Resolved | ToolProb
     return Resolved("find_doctors", "list_doctors", {"department": department["name_en"]})
 
 
-def _department(args: dict[str, Any], state: CallState) -> dict[str, Any] | None:
-    """The department the times are for: the model's words, the call's, or the caller's problem."""
+NO_PROBLEM = (
+    "No doctor, department or problem is known yet: ask the caller what the problem is, or"
+    " which department they need."
+)
+
+
+def _departments(args: dict[str, Any], state: CallState) -> list[dict[str, Any]]:
+    """The departments the times are for: the model's words, the call's, or every department
+    whose doctors see the caller's problem (two can: Medicine and Urology both see burning
+    urination)."""
     store = default_clinic_store()
     said = _text(args.get("specialty")) or _text(args.get("symptom"))
-    if said:
-        return store.find_department(said) or symptom_department(said)
-    if known := state.booking.get("department"):
-        return store.find_department(known)
-    return symptom_department(state.problem) if state.problem else None
+    if said and (found := store.find_department(said)):
+        return [found]
+    if said and (seen := symptom_departments(said)):
+        return seen
+    if (known := state.booking.get("department")) and (found := store.find_department(known)):
+        return [found]
+    return symptom_departments(state.problem) if state.problem else []
 
 
 def _earliest_day(doctor_ids: list[int], period: str | None, today: date) -> str:
@@ -353,11 +363,18 @@ def _free_times(args: dict[str, Any], state: CallState, today: date) -> Resolved
             return doctor
         doctors = [doctor]
         out = {"doctor_id": doctor["id"], "doctor_name": doctor["name_en"]}
-    elif (department := _department(args, state)) is not None:
-        doctors = store.doctors(department_id=department["id"])
-        out = {"specialty": department["name_en"]}
-    else:
+    elif departments := _departments(args, state):
+        doctors = [d for dep in departments for d in store.doctors(department_id=dep["id"])]
+        if len(departments) == 1:
+            out = {"specialty": departments[0]["name_en"]}
+        else:
+            # The slot check takes one department or everyone: it lists everyone, and only
+            # these doctors reach the model's note (`brain.actions._slot_facts`).
+            out = {"doctor_ids": [int(d["id"]) for d in doctors]}
+    elif state.booking.get("anyone") == "yes":
         doctors = store.doctors()
+    else:
+        return ToolProblem(NO_PROBLEM)
     day_words = _text(args.get("day")) or state.booking.get("date", "")
     period = _period(_text(args.get("period")), day_words, state)
     if isinstance(period, ToolProblem):

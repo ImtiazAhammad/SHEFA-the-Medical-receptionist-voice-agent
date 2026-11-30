@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 
 from shefa.clinic import default_clinic_store
 from shefa.clinic.names import best_matches, rank_doctors, tokens
-from shefa.pipeline.grounding import parse_date, parse_period, parse_time
+from shefa.pipeline.grounding import clock_readings, parse_date, parse_period, parse_time
 from shefa.pipeline.guided import START, symptom_department, wants_to_book
 
 if TYPE_CHECKING:
@@ -80,13 +80,20 @@ _NAME_INTRO = re.compile(
     r"|(?:my name is|the patient is|patient name is|patient's name is)\s+([^,।.?!]+)",
     re.IGNORECASE,
 )
+_PATIENT_PREFIX = re.compile(r"(?:আমার|রোগীর|পেশেন্টের|ওনার|উনার|ওর|ওঁর)\s")
+# "যেকোনো ডাক্তার", "সবচেয়ে আগে", "anyone": the caller takes whoever is free first.
+_ANYONE = _words(
+    _B + r"(?:যেকোনো|যে কোনো|যেকোন|যে কোন)\s+(?:ডাক্তার|একজন)",
+    _B + r"(?:যার কাছেই|সবচেয়ে আগে|যত তাড়াতাড়ি সম্ভব)",
+    r"\b(?:anyone|any doctor|earliest|whoever)\b",
+)
 # Words that end a name said inside a longer sentence ("my name is Karim and I need Dr Rahman").
 NAME_STOP_WORDS = frozenset(
     {
         "and", "i", "im", "i'm", "want", "need", "would", "like", "for", "to", "with", "see",
         "dr", "doctor", "ডাক্তার", "ডাঃ", "ডা", "ও", "এবং", "আর", "আমি", "চাই", "দেখাতে",
         "দেখা", "একটা", "আমরা", "কী", "কি", "বলতে", "বলব", "বলবো", "লাগবে", "দিতে", "দিব",
-        "দেব", "কেন",
+        "দেব", "কেন", "মনে", "বলুন", "বলেন", "নেই", "জানি", "জানেন",
     }
 )  # fmt: skip
 MAX_NAME_WORDS = 3
@@ -260,9 +267,15 @@ def doctor_named(said: str) -> dict[str, Any] | None:
 _doctor_named = doctor_named
 
 
-def _department_needed(said: str) -> dict[str, Any] | None:
-    """The department the caller names ("গাইনি") or whose doctors see the problem they describe."""
-    return default_clinic_store().find_department(said) or symptom_department(said)
+def _department_needed(said: str) -> tuple[dict[str, Any] | None, bool]:
+    """The department the caller names ("গাইনি"), or whose doctors see the problem they
+    describe ("হাঁটুতে ব্যথা"), and whether it was named outright. Only a line with a problem word
+    is matched against the doctors' problems: "৮০০ টাকা তো?" came out as Paediatrics (টিকা)."""
+    if (named := default_clinic_store().find_department(said)) is not None:
+        return named, True
+    if _PROBLEM_WORDS.search(said):
+        return symptom_department(said), False
+    return None, False
 
 
 def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
@@ -271,6 +284,12 @@ def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
     if m is None:
         return None
     group = 1 if m.group(1) is not None else 2
+    before = said[: m.start()].split()
+    if group == 1 and not _PATIENT_PREFIX.match(m.group()) and before:
+        # "ডাক্তারের নাম রহমান", "আপনার নাম কী?": someone else's name, not the patient's.
+        last = before[-1].strip(".,;:!?।")
+        if last.endswith("র") and last != "আর":
+            return None
     name: list[str] = []
     for raw in m.group(group).split():
         word = raw.strip(".,;:!?।()\"'")
@@ -302,10 +321,19 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
     if doctor is not None:
         booking["doctor_id"] = str(doctor["id"])
         booking["doctor"] = _doctor_label(doctor)
-    elif (department := _department_needed(rest)) is not None:
+    elif (found := _department_needed(rest))[0] is not None:
+        department, outright = found
         # "গাইনি ডাক্তার", "হাঁটুতে ব্যথা": the desk offers that department's times, never
         # "কার কাছে দেখাতে চান?"
         booking["department"] = str(department["name_en"])
+        had = booking.get("doctor_id")
+        known = next((d for d in default_clinic_store().doctors() if str(d["id"]) == had), None)
+        if outright and known is not None and known["department_id"] != department["id"]:
+            # "না, গাইনি ডাক্তার": the doctor named before is no longer the one wanted.
+            booking.pop("doctor_id", None)
+            booking.pop("doctor", None)
+    if _ANYONE.search(said):
+        booking["anyone"] = "yes"
     if (day := parse_date(said, today)) is not None:
         booking["date"] = day
     if (clock := parse_time(said)) is not None:
@@ -331,6 +359,36 @@ def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
     own: dict[str, str] = {}
     _slots(said, today, own)
     state.booking.update({k: v for k, v in offered.items() if k not in own})
+
+
+def take_pick(state: CallState, said: str, offered: list[str]) -> None:
+    """The caller picks one of the times SHEFA just offered ("ইমরান সাহেবের কাছে পাঁচটায় দিন",
+    "সাড়ে পাঁচটারটা"): when the doctor, day and hour they say fit exactly one offered slot
+    ("doctor|YYYY-MM-DD|HH:MM", `brain.actions._slot`), that slot fills the booking. Two that fit
+    settle nothing; the model asks. The booking is still read back before anything is booked."""
+    readings = clock_readings(said)
+    if not offered or not readings:
+        return
+    doctors = {str(d["name_en"]).lower(): d for d in default_clinic_store().doctors()}
+    named = doctor_named(said)
+    fits = []
+    for slot in dict.fromkeys(offered):
+        who, day, clock = slot.split("|")
+        if clock not in readings or who not in doctors:
+            continue
+        if named is not None and doctors[who]["id"] != named["id"]:
+            continue
+        if named is None and state.booking.get("doctor_id") not in (None, str(doctors[who]["id"])):
+            continue
+        if state.booking.get("date") not in (None, day):
+            continue
+        fits.append((doctors[who], day, clock))
+    if len(fits) != 1:
+        return
+    doctor, day, clock = fits[0]
+    state.booking.update(
+        doctor_id=str(doctor["id"]), doctor=_doctor_label(doctor), date=day, time=clock
+    )
 
 
 def _language(said: str, current: str) -> str:
