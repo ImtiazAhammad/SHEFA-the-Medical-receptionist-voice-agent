@@ -1569,3 +1569,32 @@ def test_a_number_given_before_it_was_asked_is_read_back_not_asked_again(executo
     speak = say(session, BOOK_LINE, FakeLLM("unused", route=route_json("book", "calm", "booking")))
     assert speak.said[-1].startswith("আপনার নম্বর") and speak.said[-1].endswith("ঠিক আছে?")
     assert load(session).pending["tool"] == "phone"
+
+
+# --- a whole booking, real executor and store, ideal model replies --------------------------------
+
+
+def test_a_whole_booking_with_ideal_replies_books_in_the_clinic():
+    # The new flow end to end (offer, pick, phone, name, read-back, yes) on the real executor:
+    # if this cannot book, a replay's "no booking" is our code, not the model.
+    from shefa.clinic import default_clinic_store
+
+    session = CallSession(call_sid="CA-whole", language=Language.BANGLA)
+    session.add_turn("assistant", "আসসালামু আলাইকুম।")
+    turns = [
+        ("কাল ডাক্তার রহমানের কাছে একটা সিরিয়াল দিতে চাই", "book",
+         "ডাক্তার রহমান কাল বিকেল ৫টায় ফাঁকা আছেন, দিয়ে দেব?"),
+        ("হ্যাঁ", "book", "রোগীর নাম বলবেন?"),
+        ("করিম উদ্দিন", "none", "জি।"),
+        ("০১৭১১২২৩৩৪৪", "none", "জি।"),
+        ("হ্যাঁ", "none", "জি।"),
+        ("হ্যাঁ", "none", "জি।"),
+    ]  # fmt: skip
+    heard = []
+    for said, tool, reply in turns:
+        speak = say(session, said, FakeLLM(reply, reply, route=route_json(tool, "calm", "booking")))
+        heard.append((said, speak.said, load(session).booking))
+    booked = default_clinic_store().appointments_for_patient(
+        int(session.patient_id or 0), upcoming_from="2026-11-25"
+    )
+    assert any(a["date"] == TOMORROW and a["start_time"] == "17:00" for a in booked), heard

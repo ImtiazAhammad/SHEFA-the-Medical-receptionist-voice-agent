@@ -527,7 +527,10 @@ def settles(
     is never an answer ("শ্বাস নিতে পারছি না" holds a "না"): it closes everything and goes to the
     router, which hands it over."""
     open_now = state.pending is not None or WAIT in session.metadata or lookup.active(session)
-    if not open_now and is_bd_mobile(volunteered := parse_spoken_digits(said)):
+    wants_number = (session.metadata.get(WAIT) or {}).get("for") == "phone" or (
+        state.pending is not None and state.pending.get("tool") == "phone"
+    )
+    if not wants_number and is_bd_mobile(volunteered := parse_spoken_digits(said)):
         # A number given before it was asked ("নাম করিম, নম্বর ০১৭১১…") is kept for when the
         # booking needs it: it is read back then, never asked for again.
         session.metadata[VOLUNTEERED] = {"phone": volunteered, "said": said}
