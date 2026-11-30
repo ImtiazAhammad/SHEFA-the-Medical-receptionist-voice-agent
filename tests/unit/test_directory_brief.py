@@ -127,3 +127,17 @@ def test_a_department_whose_doctors_see_the_same_problems_says_them_once(tmp_pat
     text = directory_brief(store, "bn")
     assert text.count("প্রস্রাবে জ্বালাপোড়া") == 1
     assert text.splitlines()[-1] == "Urology / ইউরোলজি sees: প্রস্রাবে জ্বালাপোড়া, কিডনিতে পাথর"
+
+
+def test_a_bangla_directory_says_each_window_as_it_is_spoken():
+    # gemma turned "17:00-21:00" into "সাড়ে ছটা" and "সাড়ে পাঁচটা" (2026-11-30 replays).
+    windows = [
+        {"day": "Tuesday", "start_time": "17:00", "end_time": "21:00"},
+        {"day": "Sunday", "start_time": "17:00", "end_time": "21:00"},
+        {"day": "Monday", "start_time": "10:30", "end_time": "13:00"},
+    ]
+    assert compact_days(windows, "bn") == (
+        "Tue/Sun 17:00-21:00 (বিকেল পাঁচটা থেকে রাত নয়টা); "
+        "Mon 10:30-13:00 (সকাল সাড়ে দশটা থেকে দুপুর একটা)"
+    )
+    assert compact_days(windows, "en") == "Tue/Sun 17:00-21:00; Mon 10:30-13:00"

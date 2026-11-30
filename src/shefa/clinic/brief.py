@@ -25,14 +25,22 @@ HEADER = (
 DEFAULT_MAX_CHARS = 6000
 
 
-def compact_days(windows: list[dict[str, Any]]) -> str:
-    """Weekly windows on one line: ``Sun/Tue/Thu 16:00-20:00``."""
+def compact_days(windows: list[dict[str, Any]], language: str = "en") -> str:
+    """Weekly windows on one line: ``Sun/Tue/Thu 16:00-20:00``, and in Bangla also as spoken
+    (``(বিকেল চারটা থেকে রাত আটটা)``): the model, left to turn 17:00 into Bangla, said
+    "সাড়ে ছটা"."""
+    from shefa.spoken import spoken_range
+
     groups: dict[tuple[str, str], list[str]] = {}
     for window in windows:
         days = groups.setdefault((window["start_time"], window["end_time"]), [])
         if str(window["day"])[:3] not in days:
             days.append(str(window["day"])[:3])
-    return "; ".join(f"{'/'.join(days)} {start}-{end}" for (start, end), days in groups.items())
+    said = {key: f" ({spoken_range(*key, 'bn')})" if language == "bn" else "" for key in groups}
+    return "; ".join(
+        f"{'/'.join(days)} {start}-{end}{said[(start, end)]}"
+        for (start, end), days in groups.items()
+    )
 
 
 def _text(mapping: Any, language: str) -> str:
@@ -96,7 +104,7 @@ def _doctor_line(
         facts.append(f"room: {profile['room']}")
     if profile.get("languages"):
         facts.append("speaks " + "/".join(profile["languages"]))
-    schedule = compact_days(store.doctor_schedule(doctor["id"]))
+    schedule = compact_days(store.doctor_schedule(doctor["id"]), language)
     if schedule:
         facts.append(f"days: {schedule}")
     if today is not None and (away := leave_note(store, doctor["id"], today)):
