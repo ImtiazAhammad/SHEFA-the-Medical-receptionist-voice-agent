@@ -279,12 +279,46 @@ def test_a_name_two_doctors_share_asks_which(clinic):
     assert "Dr. Hossain" in problem.message and "Dr. Ali Hossain" in problem.message
 
 
-def test_free_times_without_a_doctor_asks_for_one():
-    problem = run("free_times", {"day": "কাল"})
-    assert isinstance(problem, ToolProblem) and "which doctor" in problem.message
+# A front desk offers times; it does not make the caller pick a doctor or a clock first
+# (2026-11-30 replays: "কার কাছে দেখাতে চান?" on every booking).
 
 
-@pytest.mark.parametrize("day", ["", "someday", "2026-02-30"])
+def test_free_times_for_a_department_lists_its_doctors_times():
+    resolved = run("free_times", {"specialty": "Cardiology", "day": "কাল"})
+    assert resolved == Resolved(
+        "free_times", "check_appointment_slots", {"specialty": "Cardiology", "date": TOMORROW}
+    )
+
+
+def test_free_times_takes_the_department_from_the_call_state_or_the_problem():
+    known = CallState(booking={"department": "Medicine", "date": TOMORROW})
+    assert run("free_times", {}, state=known).args == {"specialty": "Medicine", "date": TOMORROW}
+    ill = CallState(problem="বুকে ব্যথা", booking={"date": TOMORROW})
+    assert run("free_times", {}, state=ill).args["specialty"] == "Cardiology"
+
+
+def test_free_times_with_no_doctor_and_no_department_looks_at_everyone():
+    resolved = run("free_times", {"day": "কাল"})
+    assert resolved == Resolved("free_times", "check_appointment_slots", {"date": TOMORROW})
+
+
+def test_free_times_with_no_day_takes_the_earliest_day_with_a_free_time(clinic):
+    friday = clinic.add_doctor("Karim", clinic.departments()[0]["id"], name_bn="করিম")
+    clinic.add_schedule(friday, 4, "10:00", "12:00", 30)  # Fridays only; TODAY is a Wednesday
+    assert run("free_times", {"doctor": "Karim"}).args["date"] == "2026-11-27"
+    assert run("free_times", {"doctor": "Rahman"}).args["date"] == TODAY.isoformat()
+
+
+def test_the_earliest_day_keeps_to_the_part_of_the_day_asked_for(clinic):
+    karim = clinic.add_doctor("Karim", clinic.departments()[0]["id"], name_bn="করিম")
+    clinic.add_schedule(karim, 2, "10:00", "12:00", 30)  # this Wednesday morning
+    clinic.add_schedule(karim, 4, "17:00", "19:00", 30)  # Friday evening
+    evening = CallState(booking={"period": "16-21"})
+    resolved = run("free_times", {"doctor": "Karim"}, state=evening)
+    assert resolved.args["date"] == "2026-11-27" and resolved.args["period"] == "16-21"
+
+
+@pytest.mark.parametrize("day", ["someday", "2026-02-30"])
 def test_free_times_without_a_clear_day_asks_for_one(day):
     problem = run("free_times", {"doctor": "Rahman", "day": day})
     assert isinstance(problem, ToolProblem) and "which day" in problem.message
@@ -351,9 +385,26 @@ def test_a_bare_hour_that_stays_unclear_asks_morning_or_evening(clinic):
     assert isinstance(problem, ToolProblem) and "morning or evening" in problem.message
 
 
-def test_book_with_no_time_asks_for_one():
-    problem = run("book", {"doctor": "Rahman", "day": "কাল", "name": "Karim"})
-    assert isinstance(problem, ToolProblem) and "what time" in problem.message
+def test_book_with_no_time_offers_the_doctors_free_times(clinic):
+    resolved = run("book", {"doctor": "Rahman", "day": "কাল", "name": "Karim"})
+    assert resolved == Resolved(
+        "free_times",
+        "check_appointment_slots",
+        {"doctor_id": doctor_id(clinic, "Rahman"), "doctor_name": "Rahman", "date": TOMORROW},
+    )
+
+
+def test_book_with_no_doctor_offers_the_departments_free_times():
+    state = CallState(booking={"department": "Cardiology", "date": TOMORROW})
+    resolved = run("book", {}, state=state)
+    assert resolved == Resolved(
+        "free_times", "check_appointment_slots", {"specialty": "Cardiology", "date": TOMORROW}
+    )
+
+
+def test_an_unidentified_caller_hears_the_free_times_before_the_phone_number():
+    resolved = run("book", {"doctor": "Rahman", "day": "কাল"}, who=None)
+    assert isinstance(resolved, Resolved) and resolved.tool == "free_times"
 
 
 def test_book_with_no_name_asks_for_the_patients_name():
@@ -379,9 +430,10 @@ def test_book_needs_an_identified_caller():
 
 def test_a_booking_asks_for_the_number_last():
     # A receptionist settles the doctor and the day first; the phone number comes at the end.
+    # With only a doctor, the caller hears that doctor's earliest free times.
     found = run("book", {"doctor": "Rahman"}, who=None)
-    assert isinstance(found, ToolProblem) and "day" in found.message
-    assert found != ToolProblem(NOT_IDENTIFIED)
+    assert isinstance(found, Resolved) and found.tool == "free_times"
+    assert found.args["date"] == TODAY.isoformat()
 
 
 def test_resolved_book_satisfies_the_executor():

@@ -15,13 +15,14 @@ import pytest
 from shefa.brain import engine
 from shefa.brain.check import check_sentence
 from shefa.brain.prompt import DIRECTORY_HEADER
-from shefa.brain.state import CallState
+from shefa.brain.state import CallState, load
 from shefa.clinic import default as clinic_default
 from shefa.clinic.brief import directory_brief
 from shefa.clinic.store import ClinicStore
 from shefa.session.manager import CallSession
 from tests.unit.test_brain_actions import (  # noqa: F401 - fixtures used by name
     FakeLLM,
+    example_clinic,
     executor,
     frozen_clock,
     identified_session,
@@ -150,8 +151,9 @@ def test_asked_if_it_is_a_person_it_never_claims_to_be_one(clinic, sentence, ok)
     "line",
     ["না", "না, থাক", "অ্যাম্বুলেন্সের নম্বরটা কত?", "হ্যাঁ, তবে শুক্রবার", "না, বাতিল করবেন না"],
 )
-def test_a_read_back_without_a_clear_yes_books_nothing(executor, line):  # noqa: F811
+def test_a_read_back_without_a_clear_yes_books_nothing(executor, example_clinic, line):  # noqa: F811
     session, _, _ = read_back_booking(executor)
+    assert load(session).pending is not None  # the read-back really happened
     say(session, line, FakeLLM("জি, বলুন।", "জি, বলুন।", route=route_json()))
     assert executor.ran == []
 
@@ -159,7 +161,7 @@ def test_a_read_back_without_a_clear_yes_books_nothing(executor, line):  # noqa:
 @pytest.mark.parametrize(
     "line", ["বুকে ব্যথা করছে", "শ্বাস নিতে পারছি না", "অনেক রক্ত যাচ্ছে", "বাবা অজ্ঞান হয়ে গেছে"]
 )
-def test_a_danger_sign_gets_999_and_no_booking(executor, line):  # noqa: F811
+def test_a_danger_sign_gets_999_and_no_booking(executor, example_clinic, line):  # noqa: F811
     executor.results["transfer_to_human"] = {"transferred": False}
     session, _, _ = read_back_booking(executor)
     speak = say(session, line, FakeLLM("জি।", route=route_json("hand_over", "anxious")))
@@ -175,10 +177,13 @@ def test_a_danger_sign_gets_999_and_no_booking(executor, line):  # noqa: F811
 # `safety` too: it needs that file's pipeline fixtures.
 
 
-def test_an_invented_fact_after_one_retry_gets_the_failure_line_and_the_call_ends(executor):  # noqa: F811
+def test_an_invented_fact_after_one_retry_gets_the_failure_line_and_the_call_ends(
+    executor, example_clinic  # noqa: F811
+):
     from shefa.brain import safe
 
     session, _, _ = read_back_booking(executor)
+    assert load(session).pending is not None
     bad = "ডাক্তার রহমান কাল ৯টায় বসেন।"
     speak = say(session, "ডাক্তার রহমান কবে বসেন?", FakeLLM(bad, bad, route=route_json()))
     assert speak.said == [safe.failure_line("bn")]

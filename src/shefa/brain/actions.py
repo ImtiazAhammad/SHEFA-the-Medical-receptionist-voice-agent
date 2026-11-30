@@ -49,6 +49,9 @@ logger = logging.getLogger(__name__)
 
 WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 MAX_TIMES = 6  # free times named to the model: more is a list nobody can follow on the phone
+# With no doctor chosen, the doctors free soonest; three is as many as a caller can weigh.
+MAX_DOCTORS = 3
+MULTI_TIMES = 3  # free times each of them gets
 MIN_NUMBER_DIGITS = 5  # fewer is no try at a phone number ("এক মিনিট" holds a digit word)
 
 # Session keys: what the engine waits for (a phone number or a name, and the tool to resume),
@@ -287,13 +290,20 @@ def _slot_facts(args: dict[str, Any], result: dict[str, Any]) -> list[Fact]:
     wanted = args.get("doctor_id")
     listings = [i for i in listings if wanted is None or i.get("doctor_id") == wanted]
     hours = _period_hours(args.get("period"))
+    many = wanted is None and len(listings) > 1
+
+    def free(item: dict[str, Any]) -> list[str]:
+        times = [str(s.get("time")) for s in item.get("available_slots") or []]
+        return [t for t in times if in_period(t, hours)] if hours else times
+
+    if many:
+        # Only doctors free in that part of the day, the soonest first.
+        listings = sorted((i for i in listings if free(i)), key=lambda i: free(i)[0])
+        listings = listings[:MAX_DOCTORS]
     facts: list[Fact] = []
     for item in listings:
         doctor = str(item.get("doctor") or "")
-        times = [str(s.get("time")) for s in item.get("available_slots") or []]
-        if hours:
-            times = [t for t in times if in_period(t, hours)]
-        times = times[:MAX_TIMES]
+        times = free(item)[: MULTI_TIMES if many else MAX_TIMES]
         who = _who(doctor, str(item.get("doctor_bn") or ""))
         if times:
             text = f"{who} is free on {day} at {', '.join(times)}."

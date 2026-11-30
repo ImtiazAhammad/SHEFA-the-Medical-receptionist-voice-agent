@@ -182,13 +182,27 @@ def test_free_times_keeps_only_the_doctors_slots_in_the_named_part_of_the_day(ex
     assert "16:00" not in note and "16:15" not in note
 
 
-def test_a_tool_problem_goes_to_the_model_as_a_tool_note(executor):
+def test_free_times_with_no_doctor_looks_at_every_doctor_and_asks_nothing(executor):
     session = identified_session()
-    llm = FakeLLM("unused", "কোন ডাক্তারের কাছে যেতে চান?", route=route_json("free_times"))
-    speak = say(session, "কাল কোন সময় খালি আছে?", llm)
-    assert executor.ran == []  # resolve found no doctor: nothing ran
-    assert "Tool problem: No doctor given" in _system(llm.calls[1])
-    assert speak.said == ["কোন ডাক্তারের কাছে যেতে চান?"]
+    executor.results["check_appointment_slots"] = {"date": TOMORROW, "doctors": []}
+    llm = FakeLLM("unused", "জি, বলছি।", route=route_json("free_times"))
+    say(session, "কাল কোন সময় খালি আছে?", llm)
+    assert executor.ran == [("check_appointment_slots", {"date": TOMORROW})]
+    assert "Tool problem" not in _system(llm.calls[1])
+
+
+def test_a_tool_problem_goes_to_the_model_as_a_tool_note(executor, monkeypatch):
+    from shefa.brain import actions as brain_actions
+    from shefa.brain.tools import ToolProblem
+
+    problem = ToolProblem("2026-11-20 is in the past: ask the caller which day.")
+    monkeypatch.setattr(brain_actions, "resolve", lambda *a, **k: problem)
+    session = identified_session()
+    llm = FakeLLM("unused", "জি, একটু দেখে বলছি।", route=route_json("free_times"))
+    speak = say(session, "কখন খালি আছে?", llm)
+    assert executor.ran == []
+    assert "Tool problem: 2026-11-20 is in the past" in _system(llm.calls[1])
+    assert speak.said == ["জি, একটু দেখে বলছি।"]
 
 
 def test_a_tool_error_is_never_followed_by_a_success_claim(executor):
@@ -1498,3 +1512,25 @@ def test_a_caller_asking_about_their_booking_still_gets_the_lookup(executor):
     llm = FakeLLM("unused", route=route_json("lookup_booking", "calm", "lookup"))
     speak = say(session, "আমার সিরিয়াল কবে?", llm)
     assert speak.said and "unused" not in speak.said
+
+
+def test_free_times_across_doctors_names_the_soonest_three_with_three_times_each(executor):
+    def listing(name, *times):
+        return {"doctor": name, "doctor_bn": name, "doctor_id": hash(name) % 1000,
+                "available_slots": _slots(*times), "next_available": None}  # fmt: skip
+
+    executor.results["check_appointment_slots"] = {
+        "date": TOMORROW,
+        "doctors": [
+            listing("Late", "20:00"),
+            listing("Morning", "09:00", "09:15", "09:30", "09:45"),
+            listing("Noon", "12:00"),
+            listing("Evening", "17:00"),
+        ],
+    }
+    session = identified_session()
+    llm = FakeLLM("unused", "জি, বলছি।", route=route_json("free_times"))
+    say(session, "কাল কোন সময় খালি আছে?", llm)
+    note = _system(llm.calls[1]).split("Result of free_times:")[1]
+    assert "Morning" in note and "Noon" in note and "Evening" in note and "Late" not in note
+    assert "09:30" in note and "09:45" not in note

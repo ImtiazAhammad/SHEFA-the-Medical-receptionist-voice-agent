@@ -463,3 +463,23 @@ def test_a_doctor_named_beside_the_patients_name_is_still_the_doctor(shefa_clini
 
 def test_asking_for_a_name_is_no_name(shefa_clinic):
     assert "name" not in after("নাম কী বলতে হবে?").booking
+
+
+@pytest.mark.parametrize(
+    ("said", "department"),
+    [
+        ("গাইনি ডাক্তার দেখাতে চাই", "Obstetrics & Gynaecology"),
+        ("আমার মায়ের হাঁটুতে ব্যথা, একটা সিরিয়াল দিতে চাই", "Orthopaedics"),
+    ],
+)
+def test_the_department_the_caller_needs_is_kept(said, department, shefa_clinic):
+    assert after(said).booking.get("department") == department
+
+
+def test_a_problem_two_departments_see_names_neither(shefa_clinic):
+    # Medicine and Urology both list burning urination: the model asks, code does not guess.
+    assert "department" not in after("প্রসাবে জ্বালা পোড়া হচ্ছে").booking
+
+
+def test_a_named_doctor_leaves_no_department(shefa_clinic):
+    assert "department" not in after("ডাক্তার রোকেয়া বেগমের কাছে দেখাতে চাই").booking

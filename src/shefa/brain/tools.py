@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING, Any
 
 from shefa.brain.state import _doctor_label, doctor_named
@@ -52,6 +52,8 @@ _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _CLOCK = re.compile(r"([01]?\d|2[0-3]):([0-5]\d)")
 _PERIOD_RANGE = re.compile(r"(\d{1,2})-(\d{1,2})")
 _BARE_HOUR = re.compile(r"(?<!\d)(\d{1,2})(?![\d:])")
+# How far ahead the earliest free day is looked for when the caller names no day.
+EARLIEST_DAYS = 14
 
 
 @dataclass(frozen=True)
@@ -312,18 +314,61 @@ def _find_doctors(args: dict[str, Any], state: CallState) -> Resolved | ToolProb
     return Resolved("find_doctors", "list_doctors", {"department": department["name_en"]})
 
 
+def _department(args: dict[str, Any], state: CallState) -> dict[str, Any] | None:
+    """The department the times are for: the model's words, the call's, or the caller's problem."""
+    store = default_clinic_store()
+    said = _text(args.get("specialty")) or _text(args.get("symptom"))
+    if said:
+        return store.find_department(said) or symptom_department(said)
+    if known := state.booking.get("department"):
+        return store.find_department(known)
+    return symptom_department(state.problem) if state.problem else None
+
+
+def _earliest_day(doctor_ids: list[int], period: str | None, today: date) -> str:
+    """The first day from today on that one of these doctors has a free time (in the part of the
+    day asked for); today when none has one in the next `EARLIEST_DAYS`, so the slot listing
+    says so and gives the next free time."""
+    store = default_clinic_store()
+    hours = _period_hours(period) if period else None
+    for offset in range(EARLIEST_DAYS):
+        day = (today + timedelta(days=offset)).isoformat()
+        for doctor_id in doctor_ids:
+            times = [s["time"] for s in store.available_slots(doctor_id, day)]
+            if any(hours is None or in_period(t, hours) for t in times):
+                return day
+    return today.isoformat()
+
+
 def _free_times(args: dict[str, Any], state: CallState, today: date) -> Resolved | ToolProblem:
-    doctor = _doctor(_text(args.get("doctor")), state)
-    if isinstance(doctor, ToolProblem):
-        return doctor
+    """Open times for the doctor named or settled; with none, for the department the caller
+    needs, else for every doctor. With no day, the earliest day that has one: a front desk
+    offers times, it does not make the caller pick a doctor or a day first."""
+    store = default_clinic_store()
+    named = _text(args.get("doctor"))
+    out: dict[str, Any] = {}
+    if named or state.booking.get("doctor_id"):
+        doctor = _doctor(named, state)
+        if isinstance(doctor, ToolProblem):
+            return doctor
+        doctors = [doctor]
+        out = {"doctor_id": doctor["id"], "doctor_name": doctor["name_en"]}
+    elif (department := _department(args, state)) is not None:
+        doctors = store.doctors(department_id=department["id"])
+        out = {"specialty": department["name_en"]}
+    else:
+        doctors = store.doctors()
     day_words = _text(args.get("day")) or state.booking.get("date", "")
-    day = _day(day_words, today)
-    if isinstance(day, ToolProblem):
-        return day
     period = _period(_text(args.get("period")), day_words, state)
     if isinstance(period, ToolProblem):
         return period
-    out: dict[str, Any] = {"doctor_id": doctor["id"], "doctor_name": doctor["name_en"], "date": day}
+    if day_words:
+        day = _day(day_words, today)
+        if isinstance(day, ToolProblem):
+            return day
+    else:
+        day = _earliest_day([int(d["id"]) for d in doctors], period, today)
+    out["date"] = day
     if period:
         out["period"] = period
     return Resolved("free_times", "check_appointment_slots", out)
@@ -345,15 +390,19 @@ def _kept_name(session: CallSession) -> str:
 def _book(
     args: dict[str, Any], session: CallSession, state: CallState, today: date
 ) -> Resolved | ToolProblem:
+    said_time = _text(args.get("time")) or state.booking.get("time", "")
+    day_words = _text(args.get("day")) or state.booking.get("date", "")
+    if not (_text(args.get("doctor")) or state.booking.get("doctor_id")) or not said_time:
+        # No doctor or no time yet: offer the open times rather than ask "কার কাছে?" or "কয়টায়?".
+        return _free_times(args, state, today)
     doctor = _doctor(_text(args.get("doctor")), state)
     if isinstance(doctor, ToolProblem):
         return doctor
-    day_words = _text(args.get("day")) or state.booking.get("date", "")
     day = _day(day_words, today)
     if isinstance(day, ToolProblem):
         return day
     clock = _time(
-        _text(args.get("time")) or state.booking.get("time", ""),
+        said_time,
         day_words,
         doctor["id"],
         day,
@@ -455,7 +504,9 @@ def resolve(
     # front desk does. The other tools act on the caller's own bookings, so they need it first.
     if call.name == "book" and not session.patient_id:
         result = _resolve(call, session, state, today)
-        return result if isinstance(result, ToolProblem) else ToolProblem(NOT_IDENTIFIED)
+        if isinstance(result, ToolProblem) or result.tool == "free_times":
+            return result  # the times are offered before the number is asked for
+        return ToolProblem(NOT_IDENTIFIED)
     if call.name in _IDENTITY_TOOLS and not session.patient_id:
         return ToolProblem(NOT_IDENTIFIED)
     result = _resolve(call, session, state, today)

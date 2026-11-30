@@ -38,7 +38,8 @@ You route one phone call turn at a clinic. Read the caller's last line and answe
 {"tool": ..., "mood": ..., "goal": ...}
 
 tool: the action the clinic system must take now, or "none".
-- free_times: the caller asks which times are free or when they can come for a doctor on a day.
+- free_times: the caller asks which times are free or when they can come (for a doctor, a \
+department or anyone, on a day or the earliest).
 - book: the caller asks to make an appointment (serial) now.
 - lookup_booking: the caller asks about their own existing appointment.
 - cancel_booking: the caller wants their appointment cancelled.

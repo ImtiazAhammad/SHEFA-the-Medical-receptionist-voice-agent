@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from shefa.clinic import default_clinic_store
 from shefa.clinic.names import best_matches, rank_doctors, tokens
 from shefa.pipeline.grounding import parse_date, parse_period, parse_time
-from shefa.pipeline.guided import START, wants_to_book
+from shefa.pipeline.guided import START, symptom_department, wants_to_book
 
 if TYPE_CHECKING:
     from datetime import date
@@ -144,7 +144,8 @@ class CallState:
     goal: str = "unknown"
     mood: str = "calm"
     language: str = "bn"
-    # keys among doctor_id, doctor, date, time, period, name; all strings
+    # keys among doctor_id, doctor, department (its English name), date, time, period, name;
+    # all strings
     booking: dict[str, str] = field(default_factory=dict)
     repeats: int = 0
     angry_turns: int = 0
@@ -259,6 +260,11 @@ def doctor_named(said: str) -> dict[str, Any] | None:
 _doctor_named = doctor_named
 
 
+def _department_needed(said: str) -> dict[str, Any] | None:
+    """The department the caller names ("গাইনি") or whose doctors see the problem they describe."""
+    return default_clinic_store().find_department(said) or symptom_department(said)
+
+
 def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
     """The name the caller gives and where it sits in ``said``; None when they give none."""
     m = _NAME_INTRO.search(said)
@@ -296,6 +302,10 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
     if doctor is not None:
         booking["doctor_id"] = str(doctor["id"])
         booking["doctor"] = _doctor_label(doctor)
+    elif (department := _department_needed(rest)) is not None:
+        # "গাইনি ডাক্তার", "হাঁটুতে ব্যথা": the desk offers that department's times, never
+        # "কার কাছে দেখাতে চান?"
+        booking["department"] = str(department["name_en"])
     if (day := parse_date(said, today)) is not None:
         booking["date"] = day
     if (clock := parse_time(said)) is not None:
@@ -370,7 +380,7 @@ def track(
     return new
 
 
-_BOOKING_ORDER = ("doctor", "date", "time", "period", "name")
+_BOOKING_ORDER = ("doctor", "department", "date", "time", "period", "name")
 
 
 def summary(state: CallState) -> str:
