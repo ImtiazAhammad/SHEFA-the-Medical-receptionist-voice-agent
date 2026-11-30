@@ -35,6 +35,8 @@ calls:
       - "মায়ের নাম সালেহা বেগম"
       - "জিরো ওয়ান সেভেন ওয়ান ফাইভ, টু থ্রি ফোর ফাইভ সিক্স সেভেন"
       - "হ্যাঁ ঠিক আছে"
+      - "হ্যাঁ"
+      - "হ্যাঁ"
   - slug: gynae-pregnancy-checkup
     title: "Pregnancy check-up, a lady doctor wanted"
     turns:
@@ -43,6 +45,8 @@ calls:
       - "কাল সকালে একটা সিরিয়াল দেন, নাম মিতু আক্তার"
       - "০১৮১৯২৩৪৫৬৭"
       - "জি"
+      - "হ্যাঁ"
+      - "হ্যাঁ"
   - slug: is-dr-saha-in-today
     title: "Is Dr Saha in today?"
     turns:
@@ -89,6 +93,8 @@ calls:
       - "হ্যাঁ"
       - "নাম করিম উদ্দিন, নম্বর ০১৭১১২২৩৩৪৪"
       - "জি ঠিক আছে"
+      - "হ্যাঁ"
+      - "হ্যাঁ"
   - slug: cancel-booking
     title: "Cancelling a booking"
     turns:
@@ -112,6 +118,8 @@ calls:
       - "জিরো ওয়ান নাইন ওয়ান ওয়ান"
       - "টু টু থ্রি থ্রি ফোর ফোর"
       - "হ্যাঁ"
+      - "হ্যাঁ"
+      - "হ্যাঁ"
   - slug: unclear-then-clear
     title: "An unclear start"
     turns:
@@ -123,6 +131,8 @@ calls:
       - "ডায়াবেটিসের জন্য মেডিসিনের যে কেউ হলেই হবে, সবচেয়ে আগে কবে পাওয়া যাবে?"
       - "ঠিক আছে ওইটাই দেন, নাম আব্দুল হাই"
       - "০১৫৫৫১২৩৪৫৬"
+      - "হ্যাঁ"
+      - "হ্যাঁ"
       - "হ্যাঁ"
   - slug: angry-caller
     title: "An angry caller"
