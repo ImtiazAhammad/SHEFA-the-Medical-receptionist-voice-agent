@@ -79,6 +79,8 @@ _BN_CLOCK = re.compile(
     rf"(?P<fraction>সাড়ে|সোয়া|পৌনে)?\s*(?P<hour>{_NUMBER})\s*টা(?:য়|র)?"
     rf"(?:\s*(?P<minute>{_NUMBER})\s*মিনিট)?"
 )
+# "একটা" is also the article "a"; the word means one o'clock only at noon or at night.
+_ONE_OCLOCK_PERIODS = frozenset({"noon", "night"})
 _EN_CLOCK = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)", re.IGNORECASE)
 # Half past one and two have words of their own: "দেড়টা" is 1:30, "আড়াইটা" 2:30.
 _BN_HALF_CLOCK = re.compile(r"(?P<half>দেড়|আড়াই)\s*টা(?:য়|র)?")
@@ -134,6 +136,8 @@ def parse_time(text: str) -> str | None:
         period = _period_before(digits, match.start())
         if hour is None or not 1 <= hour <= 12 or period is None:
             continue
+        if match["hour"].strip() == "এক" and period not in _ONE_OCLOCK_PERIODS:
+            continue  # "সকালে একটা সিরিয়াল" is "a serial in the morning", not 1 a.m.
         if not match["minute"] and "মিনিট" in digits[match.end() : match.end() + 24]:
             continue  # "ten, <something I cannot read> minutes": not ten o'clock sharp
         minute = _int(match["minute"]) if match["minute"] else 0

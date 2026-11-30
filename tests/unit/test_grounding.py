@@ -34,6 +34,13 @@ SUNDAY = date(2026, 11, 8)
         ("সকাল", None),
         ("কাল দেখা করতে চাই", None),
         ("দশটায়", None),  # no period: 10 am or 10 pm is not for code to guess
+        # "একটা" is also the article "a": in the morning or afternoon it is never one o'clock
+        ("কাল সকালে একটা সিরিয়াল দিতে চাই", None),
+        ("বিকেলে একটা অ্যাপয়েন্টমেন্ট লাগবে", None),
+        ("সকাল সাড়ে একটা", None),
+        ("রাত একটায়", "01:00"),
+        ("দুপুর ১টায়", "13:00"),
+        ("বিকেল ১টা", "13:00"),
     ],
 )
 def test_times(said, time):

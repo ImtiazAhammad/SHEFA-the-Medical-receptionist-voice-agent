@@ -426,3 +426,40 @@ def test_a_need_without_a_booking_verb_is_left_to_the_router(example_clinic):
 )
 def test_wanting_to_know_is_information(said, example_clinic):
     assert track(CallState(), said, today=date(2026, 11, 28)).goal == "information"
+
+
+# --- a patient's name is a name, never a doctor (2026-11-30 replays) ------------------------------
+
+
+@pytest.fixture
+def shefa_clinic():
+    from shefa.clinic import default_clinic_store
+    from shefa.clinic.loader import import_directory_file
+    from shefa.collector.live import SANDBOX_CLINIC
+
+    import_directory_file(default_clinic_store(), SANDBOX_CLINIC)
+
+
+@pytest.mark.parametrize(
+    ("said", "name"),
+    [
+        ("রোগীর নাম সালেহা বেগম", "সালেহা বেগম"),  # Dr Rokeya Begum is in the directory
+        ("নাম মিতু আক্তার", "মিতু আক্তার"),  # and Dr Nasrin Akter
+        ("জি, নাম হলো মিতু আক্তার", "মিতু আক্তার"),
+        ("পেশেন্টের নাম রাশেদ", "রাশেদ"),
+    ],
+)
+def test_a_patients_name_is_taken_and_never_read_as_a_doctor(said, name, shefa_clinic):
+    state = after(said)
+    assert state.booking.get("name") == name
+    assert "doctor" not in state.booking and "doctor_id" not in state.booking
+
+
+def test_a_doctor_named_beside_the_patients_name_is_still_the_doctor(shefa_clinic):
+    state = after("রোগীর নাম সালেহা বেগম, ডাক্তার রোকেয়া বেগমের কাছে দেখাতে চাই")
+    assert state.booking["name"] == "সালেহা বেগম"
+    assert state.booking["doctor"] == "Dr. Rokeya Begum"
+
+
+def test_asking_for_a_name_is_no_name(shefa_clinic):
+    assert "name" not in after("নাম কী বলতে হবে?").booking

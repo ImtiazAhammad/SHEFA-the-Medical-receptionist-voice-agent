@@ -73,8 +73,11 @@ QUIET_WORDS = 2  # this many words or fewer, two turns in a row
 
 # --- the caller's name -----------------------------------------------------------------------
 
+# "আমার নাম", "রোগীর নাম", or a bare "নাম" answering the question ("নাম মিতু আক্তার").
 _NAME_INTRO = re.compile(
-    r"(?:আমার নাম|রোগীর নাম|my name is|the patient is|patient name is)\s+([^,।.?!]+)",
+    _B + r"(?:(?:আমার|রোগীর|পেশেন্টের|ওনার|উনার|ওর|ওঁর)\s+)?নাম(?:\s+(?:হলো|হল|হচ্ছে))?"
+    r"\s+([^,।.?!]+)"
+    r"|(?:my name is|the patient is|patient name is|patient's name is)\s+([^,।.?!]+)",
     re.IGNORECASE,
 )
 # Words that end a name said inside a longer sentence ("my name is Karim and I need Dr Rahman").
@@ -82,7 +85,8 @@ NAME_STOP_WORDS = frozenset(
     {
         "and", "i", "im", "i'm", "want", "need", "would", "like", "for", "to", "with", "see",
         "dr", "doctor", "ডাক্তার", "ডাঃ", "ডা", "ও", "এবং", "আর", "আমি", "চাই", "দেখাতে",
-        "দেখা", "একটা", "আমরা",
+        "দেখা", "একটা", "আমরা", "কী", "কি", "বলতে", "বলব", "বলবো", "লাগবে", "দিতে", "দিব",
+        "দেব", "কেন",
     }
 )  # fmt: skip
 MAX_NAME_WORDS = 3
@@ -255,12 +259,14 @@ def doctor_named(said: str) -> dict[str, Any] | None:
 _doctor_named = doctor_named
 
 
-def _caller_name(said: str, today: date) -> str | None:
+def _caller_name(said: str, today: date) -> tuple[str, tuple[int, int]] | None:
+    """The name the caller gives and where it sits in ``said``; None when they give none."""
     m = _NAME_INTRO.search(said)
     if m is None:
         return None
+    group = 1 if m.group(1) is not None else 2
     name: list[str] = []
-    for raw in m.group(1).split():
+    for raw in m.group(group).split():
         word = raw.strip(".,;:!?।()\"'")
         if not word or word.lower() in NAME_STOP_WORDS:
             break
@@ -269,7 +275,11 @@ def _caller_name(said: str, today: date) -> str | None:
         name.append(word)
         if len(name) == MAX_NAME_WORDS:
             break
-    return " ".join(name) or None
+    if not name:
+        return None
+    start = m.start(group)
+    end = said.find(name[-1], start) + len(name[-1])
+    return " ".join(name), (start, end)
 
 
 def _doctor_label(doctor: dict[str, Any]) -> str:
@@ -279,7 +289,10 @@ def _doctor_label(doctor: dict[str, Any]) -> str:
 
 def _slots(said: str, today: date, booking: dict[str, str]) -> None:
     """Add what this turn says to the booking; anything it does not say stays as it was."""
-    doctor = doctor_named(said)
+    given = _caller_name(said, today)
+    # A patient called "সালেহা বেগম" is not Dr Rokeya Begum: the name's words never name a doctor.
+    rest = said if given is None else said[: given[1][0]] + " " + said[given[1][1] :]
+    doctor = doctor_named(rest)
     if doctor is not None:
         booking["doctor_id"] = str(doctor["id"])
         booking["doctor"] = _doctor_label(doctor)
@@ -289,8 +302,8 @@ def _slots(said: str, today: date, booking: dict[str, str]) -> None:
         booking["time"] = clock
     if (period := parse_period(said)) is not None:
         booking["period"] = f"{period[0]}-{period[1]}"
-    if (name := _caller_name(said, today)) is not None:
-        booking["name"] = name
+    if given is not None:
+        booking["name"] = given[0]
 
 
 def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
