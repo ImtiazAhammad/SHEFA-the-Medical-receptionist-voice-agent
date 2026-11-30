@@ -484,7 +484,8 @@ def test_the_doctors_own_department_keeps_the_doctor(shefa_clinic):
 
 
 @pytest.mark.parametrize(
-    "said", ["যেকোনো ডাক্তার হলেই হবে", "যে কোনো ডাক্তার", "সবচেয়ে আগে যার কাছে পাওয়া যায়", "anyone is fine"]
+    "said", ["যেকোনো ডাক্তার হলেই হবে", "যে কোনো ডাক্তার", "সবচেয়ে আগে যার কাছে পাওয়া যায়", "anyone is fine",
+            "মেডিসিনের যে কেউ হলেই হবে"]
 )
 def test_anyone_will_do_is_kept(said, shefa_clinic):
     assert after(said).booking.get("anyone") == "yes"

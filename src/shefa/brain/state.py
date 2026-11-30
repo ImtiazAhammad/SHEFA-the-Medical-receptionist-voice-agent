@@ -84,7 +84,7 @@ _PATIENT_PREFIX = re.compile(r"(?:আমার|রোগীর|পেশেন�
 # "যেকোনো ডাক্তার", "সবচেয়ে আগে", "anyone": the caller takes whoever is free first.
 _ANYONE = _words(
     _B + r"(?:যেকোনো|যে কোনো|যেকোন|যে কোন)\s+(?:ডাক্তার|একজন)",
-    _B + r"(?:যার কাছেই|সবচেয়ে আগে|যত তাড়াতাড়ি সম্ভব)",
+    _B + r"(?:যার কাছেই|সবচেয়ে আগে|যত তাড়াতাড়ি সম্ভব|যে কেউ|যেকেউ|যে কারো)",
     r"\b(?:anyone|any doctor|earliest|whoever)\b",
 )
 # Words that end a name said inside a longer sentence ("my name is Karim and I need Dr Rahman").
