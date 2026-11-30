@@ -29,7 +29,7 @@ from shefa.brain.prompt import DIRECTORY_HEADER, compose
 from shefa.brain.retrieve import Hit as _RetrievedHit
 from shefa.brain.retrieve import retriever_for
 from shefa.brain.router import Route, route
-from shefa.brain.state import Cues, doctor_named, load, save, take_offer, take_pick, track
+from shefa.brain.state import Cues, agrees, doctor_named, load, save, take_offer, take_pick, track
 from shefa.brain.tools import ToolCall
 from shefa.clinic import default_clinic_store
 from shefa.clinic.brief import directory_brief
@@ -487,8 +487,13 @@ class Brain:
         # The slot SHEFA offered last turn, when this line agrees to it.
         offer = next((t["content"] for t in reversed(history[:-1]) if t["role"] == "assistant"), "")
         await asyncio.to_thread(take_offer, state, offer, said, today)
-        # Or one of the free times the last listing gave ("ইমরান সাহেবের কাছে পাঁচটায় দিন").
-        await asyncio.to_thread(take_pick, state, said, actions.offered_slots(session))
+        # Or one of the free times the last listing gave: named by the caller ("ইমরান সাহেবের কাছে
+        # পাঁচটায় দিন"), or a yes to SHEFA's own line naming it ("ডাক্তার নাসরিন সকাল দশটায়
+        # ফাঁকা আছেন।" "ঠিক আছে, দেন").
+        offered = actions.offered_slots(session)
+        await asyncio.to_thread(take_pick, state, said, offered)
+        if offer and agrees(said) and not state.booking.get("time"):
+            await asyncio.to_thread(take_pick, state, offer, offered, first=True)
         config = call_config(session)
         trace: dict[str, Any] = {
             "turn": state.turn,

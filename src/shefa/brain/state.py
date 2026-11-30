@@ -380,26 +380,38 @@ def take_offer(state: CallState, offer: str, said: str, today: date) -> None:
     that slot: its doctor, day and time replace what the caller asked for before ("পরশু", when
     SHEFA had to offer Tuesday), unless this very line says its own. The booking is still read
     back before anything is booked."""
-    from shefa.pipeline.confirm import yes_no
-
-    if yes_no(said) is not True:
+    if not agrees(said):
         return
-    if not offer.rstrip().endswith("?") and not _GO_AHEAD.search(said):
-        return  # "জি" to a plain statement is a nod, not a choice
     offered: dict[str, str] = {}
     _slots(offer, today, offered)
     offered.pop("name", None)
     own: dict[str, str] = {}
     _slots(said, today, own)
+    if not offer.rstrip().endswith("?"):
+        # "জি দিয়ে দেন" to "ডাক্তার রফিকুল দেখতে পারেন।": a statement gives its doctor only. Its
+        # day or time may be the model's own slip ("আজ" for tomorrow); a time the caller takes
+        # comes from the listing (`take_pick`).
+        if not _GO_AHEAD.search(said):
+            return  # "জি" to a plain statement is a nod, not a choice
+        offered = {k: v for k, v in offered.items() if k in ("doctor", "doctor_id")}
     state.booking.update({k: v for k, v in offered.items() if k not in own})
 
 
-def take_pick(state: CallState, said: str, offered: list[str]) -> None:
+def agrees(said: str) -> bool:
+    """A yes ("জি", "হ্যাঁ ঠিক আছে") or a go-ahead ("ঠিক আছে ওইটাই দেন")."""
+    from shefa.pipeline.confirm import yes_no
+
+    return yes_no(said) is True or bool(_GO_AHEAD.search(said))
+
+
+def take_pick(state: CallState, said: str, offered: list[str], *, first: bool = False) -> None:
     """The caller picks one of the times SHEFA just offered ("ইমরান সাহেবের কাছে পাঁচটায় দিন",
     "সাড়ে পাঁচটারটা"): when the doctor, day and hour they say fit exactly one offered slot
     ("doctor|YYYY-MM-DD|HH:MM", `brain.actions._slot`), that slot fills the booking. Two that fit
-    settle nothing; the model asks. The booking is still read back before anything is booked."""
-    readings = clock_readings(said)
+    settle nothing; the model asks, unless ``first``: a go-ahead to SHEFA's own line naming one
+    doctor's times takes the earliest of them. The booking is read back before anything is
+    booked, so the caller hears the slot and can say no."""
+    readings = clock_readings(said, every=first)
     if not offered or not readings:
         return
     doctors = {str(d["name_en"]).lower(): d for d in default_clinic_store().doctors()}
@@ -416,6 +428,8 @@ def take_pick(state: CallState, said: str, offered: list[str]) -> None:
         if state.booking.get("date") not in (None, day):
             continue
         fits.append((doctors[who], day, clock))
+    if first and fits and len({d["id"] for d, _, _ in fits}) == 1:
+        fits = sorted(fits, key=lambda f: (f[1], f[2]))[:1]  # "ওইটাই দেন" to one doctor's times
     if len(fits) != 1:
         return
     doctor, day, clock = fits[0]

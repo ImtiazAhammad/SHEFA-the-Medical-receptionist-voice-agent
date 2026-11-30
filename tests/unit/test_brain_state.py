@@ -571,3 +571,23 @@ def test_a_plain_ok_to_a_statement_takes_nothing(shefa_clinic):
     state = after("জি")
     take_offer(state, "ডাক্তার রফিকুল ইসলাম মঙ্গলবার বসেন।", "জি", TODAY)
     assert "doctor" not in state.booking
+
+
+def test_a_go_ahead_to_a_statement_never_takes_its_day(shefa_clinic):
+    # "জি দেন" to the model's wrong "আজ" kept the caller's "কাল" out (2026-11-30 rerun).
+    from shefa.brain.state import take_offer
+
+    state = after("কাল সকালে নাক কান গলার ডাক্তার দেখাতে চাই")
+    take_offer(state, "ডাক্তার জাহাঙ্গীর কবির আজ সকালে বসেন।", "জি দেন", TODAY)
+    assert state.booking["date"] == "2026-11-26"  # TODAY is the 25th
+    assert state.booking["doctor"] == "Dr. Jahangir Kabir"
+
+
+def test_a_go_ahead_to_one_doctors_times_takes_the_earliest(shefa_clinic):
+    from shefa.brain.state import take_pick
+
+    offered = ["nasrin akter|2026-11-30|10:15", "nasrin akter|2026-11-30|10:00"]
+    state = after("ঠিক আছে ওইটাই দেন")
+    reply = "ডাক্তার নাসরিন আক্তার সকাল দশটা আর সোয়া দশটায় ফাঁকা।"
+    take_pick(state, reply, offered, first=True)
+    assert state.booking["time"] == "10:00" and state.booking["date"] == "2026-11-30"

@@ -168,11 +168,12 @@ def parse_time(text: str) -> str | None:
 _HM = re.compile(r"(?<!\d)(\d{1,2}):(\d{2})(?!\d)")
 
 
-def clock_readings(text: str) -> list[str]:
+def clock_readings(text: str, *, every: bool = False) -> list[str]:
     """Every 'HH:MM' the last clock said can mean: one when a part of the day goes with it
     ("বিকেল পাঁচটায়"), both halves of the day when none does ("পাঁচটায় দিন" is 05:00 or
-    17:00). Only for matching a time already offered, never for booking on its own."""
-    if (exact := parse_time(text)) is not None:
+    17:00). ``every``: the readings of every clock in the text, not only the last ("সকাল দশটা
+    আর সোয়া দশটায়"). Only for matching a time already offered, never for booking on its own."""
+    if not every and (exact := parse_time(text)) is not None:
         return [exact]
     digits = text.translate(_BN_DIGITS)
     found: list[tuple[int, int, int]] = []  # (position, hour 1-12, minute)
@@ -200,8 +201,8 @@ def clock_readings(text: str) -> list[str]:
             found.append((match.start(), hour, minute))
     if not found:
         return []
-    _, hour, minute = max(found)
-    return [f"{h:02d}:{minute:02d}" for h in (hour % 12, hour % 12 + 12)]
+    chosen = sorted(found) if every else [max(found)]
+    return [f"{h:02d}:{m:02d}" for _, hour, m in chosen for h in (hour % 12, hour % 12 + 12)]
 
 
 _EN_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
