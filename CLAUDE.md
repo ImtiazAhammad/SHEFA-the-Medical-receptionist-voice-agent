@@ -1,3 +1,9 @@
+## Start here (open work)
+
+- **Is the LLM the problem?** Read `docs/handoff/2026-12-03-llm-comparison-on-the-5090.md` first:
+  the state of the branch, the numbers so far, the exact commands to compare gemma2-9b against
+  bigger local models (`scripts/lab_compare/`), what counts as an answer, and the founder's rules.
+
 ## Skill routing
 
 When the user's request matches an available skill, invoke it via the Skill tool. When in doubt, invoke the skill.

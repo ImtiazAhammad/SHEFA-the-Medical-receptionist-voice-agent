@@ -67,3 +67,4 @@ configs/collector.yaml
 .impeccable/mocks/
 .impeccable/build/
 .impeccable/config.local.json
+runs/
